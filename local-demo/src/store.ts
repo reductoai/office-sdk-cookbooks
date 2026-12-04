@@ -16,22 +16,81 @@ export type StoredFile = { meta: FileMeta; bytes: Uint8Array };
 
 interface Schema extends DBSchema {
   files: { key: string; value: FileMeta; indexes: { modified: number } };
-  blobs: { key: string; value: Blob };
 }
 
 const DB_NAME = "sheet-dock";
+const OPFS_DIR = "files";
 
 let opening: Promise<IDBPDatabase<Schema>> | null = null;
 
 const db = (): Promise<IDBPDatabase<Schema>> =>
-  (opening ??= openDB<Schema>(DB_NAME, 1, {
+  (opening ??= openDB<Schema>(DB_NAME, 2, {
     upgrade(database, oldVersion) {
       if (oldVersion < 1) {
         database.createObjectStore("files", { keyPath: "id" }).createIndex("modified", "modified");
-        database.createObjectStore("blobs");
+      }
+      if (database.objectStoreNames.contains("blobs" as never)) {
+        database.deleteObjectStore("blobs" as never);
       }
     },
   }));
+
+// File bytes live in OPFS (`files/<id>`); IndexedDB keeps metadata and the modified index.
+
+let opfsDirPromise: Promise<FileSystemDirectoryHandle> | null = null;
+
+const opfsDir = (): Promise<FileSystemDirectoryHandle> =>
+  (opfsDirPromise ??= navigator.storage
+    .getDirectory()
+    .then((root) => root.getDirectoryHandle(OPFS_DIR, { create: true })));
+
+const writeLocks = new Map<string, Promise<void>>();
+
+function serializeWrite(id: string, task: () => Promise<void>): Promise<void> {
+  const prev = writeLocks.get(id) ?? Promise.resolve();
+  const next = prev.then(task, task);
+  writeLocks.set(id, next);
+  void next.finally(() => {
+    if (writeLocks.get(id) === next) writeLocks.delete(id);
+  });
+  return next;
+}
+
+async function writeOpfsBytes(id: string, bytes: Uint8Array): Promise<void> {
+  const dir = await opfsDir();
+  await serializeWrite(id, async () => {
+    const handle = await dir.getFileHandle(id, { create: true });
+    const writable = await handle.createWritable();
+    try {
+      await writable.write(new Uint8Array(bytes));
+    } finally {
+      await writable.close();
+    }
+  });
+}
+
+async function readOpfsBytes(id: string): Promise<Uint8Array | null> {
+  const dir = await opfsDir();
+  try {
+    const handle = await dir.getFileHandle(id);
+    const file = await handle.getFile();
+    return new Uint8Array(await file.arrayBuffer());
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotFoundError") return null;
+    throw error;
+  }
+}
+
+async function removeOpfsBytes(id: string): Promise<void> {
+  const dir = await opfsDir();
+  await serializeWrite(id, async () => {
+    try {
+      await dir.removeEntry(id);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+    }
+  });
+}
 
 // Live file list: one snapshot for every subscriber, refreshed on writes here and in other tabs.
 
@@ -88,14 +147,9 @@ export async function listFiles(): Promise<FileMeta[]> {
 }
 
 export async function readFile(id: string): Promise<StoredFile | null> {
-  const tx = (await db()).transaction(["files", "blobs"]);
-  const [meta, blob] = await Promise.all([
-    tx.objectStore("files").get(id),
-    tx.objectStore("blobs").get(id),
-    tx.done,
-  ]);
-  if (!meta || !blob) return null;
-  return { meta, bytes: new Uint8Array(await blob.arrayBuffer()) };
+  const [meta, bytes] = await Promise.all([(await db()).get("files", id), readOpfsBytes(id)]);
+  if (!meta || !bytes) return null;
+  return { meta, bytes };
 }
 
 export async function createFile(
@@ -114,12 +168,8 @@ export async function createFile(
     modified: now,
     ...(thumb ? { thumb } : {}),
   };
-  const tx = (await db()).transaction(["files", "blobs"], "readwrite");
-  await Promise.all([
-    tx.objectStore("files").add(meta),
-    tx.objectStore("blobs").add(blobOf(bytes, kind), meta.id),
-    tx.done,
-  ]);
+  await writeOpfsBytes(meta.id, bytes);
+  await (await db()).add("files", meta);
   void persist();
   changed();
   return meta;
@@ -130,13 +180,13 @@ async function update(
   patch: (meta: FileMeta) => FileMeta,
   bytes?: Uint8Array,
 ): Promise<void> {
-  const tx = (await db()).transaction(["files", "blobs"], "readwrite");
-  const meta = await tx.objectStore("files").get(id);
-  if (meta) {
-    const writes: Promise<unknown>[] = [tx.objectStore("files").put(patch(meta))];
-    if (bytes) writes.push(tx.objectStore("blobs").put(blobOf(bytes, meta.kind), id));
-    await Promise.all(writes);
-  }
+  const database = await db();
+  const existing = await database.get("files", id);
+  if (!existing) return;
+  if (bytes) await writeOpfsBytes(id, bytes);
+  const tx = database.transaction("files", "readwrite");
+  const meta = await tx.store.get(id);
+  if (meta) await tx.store.put(patch(meta));
   await tx.done;
   if (meta) changed(id);
 }
@@ -163,22 +213,14 @@ export function renameFile(id: string, name: string): Promise<void> {
 }
 
 export async function removeFile(id: string): Promise<void> {
-  const tx = (await db()).transaction(["files", "blobs"], "readwrite");
-  await Promise.all([
-    tx.objectStore("files").delete(id),
-    tx.objectStore("blobs").delete(id),
-    tx.done,
-  ]);
+  await Promise.all([(await db()).delete("files", id), removeOpfsBytes(id)]);
   changed(id);
 }
 
 export async function removeFiles(ids: readonly string[]): Promise<void> {
-  const tx = (await db()).transaction(["files", "blobs"], "readwrite");
+  const tx = (await db()).transaction("files", "readwrite");
   await Promise.all([
-    ...ids.flatMap((id) => [
-      tx.objectStore("files").delete(id),
-      tx.objectStore("blobs").delete(id),
-    ]),
+    ...ids.flatMap((id) => [tx.store.delete(id), removeOpfsBytes(id)]),
     tx.done,
   ]);
   for (const id of ids) reads.delete(id);
