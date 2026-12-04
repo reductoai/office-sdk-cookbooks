@@ -4,16 +4,18 @@ Live Word, PowerPoint and Excel files that people and agents edit together. A se
 Reducto Office, built only from published packages:
 
 - **Server**: Effect (`effect`, `effect/http`, `@effect/sql-sqlite-node`) on Node 24, in `server/`.
-- **Web**: Svelte 5 with bits-ui and the `@reductoai/{docx,pptx,xlsx}-editor` mounts, in `web/`.
+- **Web**: Svelte 5 with `@ui-sdk/svelte` and the `@reductoai/{docx,pptx,xlsx}-editor` mounts, in `web/`.
 - **Documents**: the Reducto document server (`oci.reducto.ai/docserver`), which keeps every file live,
   runs agent code (`exec`) and merges the edits of each tab.
 
 ## Run
 
-1. Copy `.npmrc.example` to `.npmrc` and set your npm.reducto.ai token.
+The Document server image (`oci.reducto.ai/docserver`) is available on request. See the [Document server docs](https://docs.reducto.ai/office/document-server) to request access, and the [root README](../README.md#keys) for where to get your install token and API key.
+
+1. Copy `.npmrc.example` to `.npmrc` and set your `npm.reducto.ai` install token.
 2. Copy `.env.example` to `.env` and set `REDUCTO_API_KEY`.
 3. Log in to the image registry once: `docker login oci.reducto.ai`.
-4. `docker compose up --build`, then open http://localhost:8787.
+4. Run `docker compose up --build`, then open http://localhost:8787.
 
 There is no sign-in. Each browser gets an id in a signed cookie and a random name, such as "Amber Otter".
 Change the name from the menu at the top right of the home page. A file is private until its owner sets
