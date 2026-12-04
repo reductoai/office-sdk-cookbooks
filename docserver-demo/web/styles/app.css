@@ -1,0 +1,7 @@
+/* The editors' tokens and parts, then sheet-dock's chrome, then what the live demo adds. */
+@import "@reductoai/docx-editor/style.css";
+@import "@reductoai/docx-editor/page.css";
+@import "@reductoai/pptx-editor/style.css";
+@import "@reductoai/xlsx-editor/style.css";
+@import "./dock.css";
+@import "./demo.css";

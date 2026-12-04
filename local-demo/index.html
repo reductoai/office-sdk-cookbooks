@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      try {
+        const choice = localStorage.getItem("sheet-dock:theme");
+        const dark =
+          choice === "dark" ||
+          (choice !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        const canvas = dark && localStorage.getItem("sheet-dock:dark-canvas") !== "off";
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.dataset.canvas = canvas ? "dark" : "light";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

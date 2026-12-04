@@ -1,0 +1,51 @@
+# One command: docker compose up --build
+# Needs .npmrc (see .npmrc.example) and .env (see .env.example).
+name: office
+
+services:
+  keys:
+    build: &app-build
+      context: .
+      secrets: [npmrc]
+    image: office-app
+    command: ["node", "server/keys.ts", "/keys"]
+    volumes: [keys:/keys]
+    restart: "no"
+
+  docserver:
+    image: oci.reducto.ai/docserver:0.1.0-rc.10
+    # docd, which runs agent code, starts inside this container on loopback.
+    entrypoint: ["sh", "-c", "export TOKEN_PUBLIC_KEY=\"$$(cat /keys/public.pem)\"; exec /entrypoint.sh"]
+    volumes:
+      - docs:/app/.celld
+      - keys:/keys:ro
+    depends_on:
+      keys: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  app:
+    build: *app-build
+    image: office-app
+    ports: ["${APP_PORT:-8787}:8787"]
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:8787}
+      DOCSERVER_URL: http://docserver:8080
+      KEYS_DIR: /keys
+      REDUCTO_API_KEY: ${REDUCTO_API_KEY:?set REDUCTO_API_KEY in .env}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    volumes:
+      - data:/data
+      - keys:/keys:ro
+    depends_on:
+      keys: { condition: service_completed_successfully }
+      docserver: { condition: service_started }
+    restart: unless-stopped
+
+secrets:
+  npmrc:
+    file: ./.npmrc
+
+volumes:
+  data:
+  docs:
+  keys:

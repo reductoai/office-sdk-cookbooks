@@ -1,0 +1,5 @@
+# For npm run dev: publishes the docserver on localhost:8080.
+# docker compose -f compose.yaml -f compose.dev.yaml up docserver
+services:
+  docserver:
+    ports: ["8080:8080"]
