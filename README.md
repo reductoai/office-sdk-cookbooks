@@ -5,7 +5,7 @@ Example apps built on the published `@reductoai/*` [Reducto Office SDK](https://
 | App | What it shows | Access |
 | --- | --- | --- |
 | [`local-demo/`](./local-demo) | Local-only React + Vite app opening `.docx`, `.pptx`, and `.xlsx` in the browser editors with OPFS storage and a dockable toolbar. | Self-serve |
-| [`think-cell/`](./think-cell) | Svelte 5 PowerPoint studio with a think-cell-style chart library (waterfall, Marimekko, Sankey, Gantt, etc.) and an embedded Excel datasheet. | Self-serve |
+| [`consulting-charts/`](./consulting-charts) | Svelte 5 PowerPoint studio with a consulting-style chart library (waterfall, Marimekko, Sankey, Gantt, etc.) and an embedded Excel datasheet. | Self-serve |
 | [`docserver-demo/`](./docserver-demo) | Multi-user file app on top of the Reducto Document server: storage, sharing, live presence, history, and agent `exec`. | [On request](https://docs.reducto.ai/office/document-server) |
 
 ## Keys
@@ -19,10 +19,10 @@ Every app needs two keys from the same Reducto organization (see [Licensing setu
 
 ## Quickstart
 
-`local-demo` and `think-cell` are standalone `pnpm` projects whose `.npmrc` reads `REDUCTO_NPM_TOKEN`:
+`local-demo` and `consulting-charts` are standalone `pnpm` projects whose `.npmrc` reads `REDUCTO_NPM_TOKEN`:
 
 ```sh
-cd local-demo # or think-cell
+cd local-demo # or consulting-charts
 export REDUCTO_NPM_TOKEN=rnpm_...
 export REDUCTO_API_KEY=...
 pnpm install
