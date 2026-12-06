@@ -1,4 +1,4 @@
-// consulting-charts, built from src/core 18391da5e1024a46. Do not edit.
+// consulting-charts, built from src/core 0ee6e164c2091184. Do not edit.
 import { componentId, groupFallback, insertComponent, listComponents, updateComponent } from "@reductoai/pptx/components";
 import { PowerPointPresentation } from "@reductoai/pptx/officejs";
 // src/core/chart/geom.ts
@@ -9942,8 +9942,8 @@ var AgendaState = strictObject({
 	fontSize: number().optional(),
 	/** The master's level-1 bullet before each label; true by default. */
 	bullets: boolean().optional(),
-	/** The list's width once its right edge is locked; by default as wide as its longest label. */
-	listWidth: number().optional(),
+	/** The list's width in points, or "fit" for as wide as its longest label; the frame's width by default. */
+	listWidth: union([number().positive(), literal("fit")]).optional(),
 	/** The agenda style: filled bars, a bar on the current chapter only, or text only. */
 	style: AgendaStyle.optional(),
 	datasheet: Datasheet.optional()
@@ -10043,7 +10043,7 @@ function agendaLines(state) {
 }
 var BULLET = "•";
 /**
-* The agenda list: as wide as its longest label (or `listWidth`), centred in the box, each row as tall as its wrapped
+* The agenda list: as wide as the box (or `listWidth`, centred in it), each row as tall as its wrapped
 * label plus padding. A list too tall for the box takes a smaller font; rows that do not fit even at the smallest
 * are dropped, with a reason.
 */
@@ -10058,7 +10058,8 @@ function agendaLayout(state) {
 			size: fs,
 			bold: l.on
 		}) + pad));
-		const width = Math.min(state.widthPt, state.listWidth ?? natural);
+		const wanted = state.listWidth === "fit" ? natural : state.listWidth ?? state.widthPt;
+		const width = Math.min(state.widthPt, wanted);
 		const gap = em(fs, SPACE.pad);
 		let fits = true;
 		const heights = lines.map((l) => {

@@ -41,8 +41,8 @@ const AgendaState = z.strictObject({
   fontSize: z.number().optional(),
   /** The master's level-1 bullet before each label; true by default. */
   bullets: z.boolean().optional(),
-  /** The list's width once its right edge is locked; by default as wide as its longest label. */
-  listWidth: z.number().optional(),
+  /** The list's width in points, or "fit" for as wide as its longest label; the frame's width by default. */
+  listWidth: z.union([z.number().positive(), z.literal("fit")]).optional(),
   /** The agenda style: filled bars, a bar on the current chapter only, or text only. */
   style: AgendaStyle.optional(),
   datasheet: Datasheet.optional(),

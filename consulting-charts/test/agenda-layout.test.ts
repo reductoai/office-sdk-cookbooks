@@ -5,10 +5,18 @@ import { agendaLayout, DEFAULT_AGENDA } from "../src/core/components/agenda.ts";
 const slide = { ...DEFAULT_AGENDA, widthPt: 960, heightPt: 540 };
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.01, `${a} vs ${b}`);
 
-test("an agenda list is as wide as its longest label and centred on the slide", () => {
-  const short = agendaLayout({ ...slide, chapters: [{ title: "Scope", level: 0 }], current: null });
+test("an agenda list spans its frame by default", () => {
+  const l = agendaLayout({ ...slide, chapters: [{ title: "Scope", level: 0 }], current: null });
+  near(l.width, slide.widthPt);
+  near(l.left, 0);
+  assert.equal(l.fs, 28);
+});
+
+test("a fitted agenda list is as wide as its longest label and centred on the slide", () => {
+  const fitted = { ...slide, listWidth: "fit" as const };
+  const short = agendaLayout({ ...fitted, chapters: [{ title: "Scope", level: 0 }], current: null });
   const l = agendaLayout({
-    ...slide,
+    ...fitted,
     chapters: [
       { title: "Scope", level: 0 },
       { title: "Results and implications", level: 0 },
@@ -47,7 +55,7 @@ test("a list sized to its own longest label still fits at that size", () => {
   const chapters = ["Market", "Delivery plan", "Financials", "P&L bridge", "Sensitivities", "Income flows", "Competitive position"]
     .map((title, i) => ({ title, level: i >= 3 && i <= 5 ? 1 : 0 }));
   for (const current of ["Market", "Financials", "Competitive position"]) {
-    const L = agendaLayout({ ...DEFAULT_AGENDA, widthPt: 640, heightPt: 400, chapters, current });
+    const L = agendaLayout({ ...DEFAULT_AGENDA, listWidth: "fit", widthPt: 640, heightPt: 400, chapters, current });
     assert.ok(L.fits && L.fs > 20, `${current}: ${L.fs}pt`);
   }
 });

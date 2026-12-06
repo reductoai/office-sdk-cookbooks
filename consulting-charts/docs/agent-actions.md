@@ -81,7 +81,7 @@ An agent that writes specs as JSON gets their JSON Schema from `chartSpecJsonSch
 | Harvey ball or checkbox from a cell | `insertLinkedChart(deck, "symbol", …)` |
 | Round Flexibly, forced rounding, CAGR | `roundFlexibly(values, decimals, total)`, `roundTo(v, 0.1, "up")`, `cagr(start, end, years)` |
 | Agenda slides, rename a chapter everywhere | `deck.addAgendaSlides(chapters, { layout })`, `updateAgenda(deck, agendaId, chapters)` |
-| Agenda width: fit the longest label (default) or lock it and wrap; master bullets | `listWidth`, `bullets: false` |
+| Agenda width: the frame's width (default), a width in points, or as wide as the longest label; master bullets | `listWidth: 400` or `"fit"`, `bullets: false` |
 | Save Slides | `saveSlides(deck, [0, 2])`; for a PDF, `PowerPointPresentation.toPdf` (node) |
 | Decimal symbols and thousands grouping, one chart, one slide or the whole deck | `locale: "de-DE"` ("1.234,5"), `grouping: false` ("1234.5"; grouped by default), `insertChart(deck, spec, { locale, grouping })`, `addSlide({ locale, grouping })`, `setNumberFormat(deck, { locale: "de-DE", grouping })` |
 | Style file | `parseStyleFile(xml).palettes`, `applyScheme(series, colors)` |
