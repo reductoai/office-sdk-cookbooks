@@ -1,7 +1,7 @@
 // A column chart's label specs: segment values, totals, series names and rates, the value line and the 100% marker.
 import {
-  type Candidate, type Guide, QUARTER_TURN, type LabelSpec, type Mark, type Measured, type Pt, type Rect, COLORS, LABEL_COST, MAX_LABEL_LINES, SPACE, STROKE,
-  around, beside, bottom, clearance, em, fit, inOrBeside, labelShapes, line, measure, rectAt, right, sizesFor, spread,
+  type Candidate, type Guide, QUARTER_TURN, type LabelSpec, type Measured, type Pt, type Rect, COLORS, LABEL_COST, MAX_LABEL_LINES, SPACE,
+  around, beside, bottom, clearance, em, fit, inOrBeside, labelShapes, measure, rectAt, right, sizesFor, spread,
 } from "../../chart/index.ts";
 import type { StackedColumnState } from "../column-state.ts";
 import { findOverride, withOverride } from "../labels.ts";
@@ -80,25 +80,6 @@ export function totalSpecs(L: Laid): LabelSpec[] {
     const spec = { id, text, key: id, role: "total", color: COLORS.ink, candidates: around(tip, oneLine(text, fs), L.frame, fs, [dir]) };
     return withOverride(spec, findOverride(D.state.labels, "total", c.label));
   });
-}
-
-/** A dashed line across the plot; its label at the end away from the category labels. */
-export function valueLine(L: Laid): { marks: Mark[]; specs: LabelSpec[] } {
-  const { O, s, plot } = L;
-  const vl = L.D.state.valueLine;
-  if (!vl || vl.value < s.min || vl.value > s.max) return { marks: [], specs: [] };
-  const at = s.map(vl.value);
-  const color = vl.color ?? COLORS.ink;
-  const [u0, u1] = O.bar ? [plot.top, bottom(plot)] : [plot.left, right(plot)];
-  const marks: Mark[] = [{ ...line(O.pt(u0, at), O.pt(u1, at), "value-line", { color, weight: STROKE.axis, dash: "dash" }, "value-line"), breaks: true }];
-  if (!vl.label) return { marks, specs: [] };
-  const m = measure(vl.label, { size: L.fs });
-  const pad = em(L.fs, SPACE.pad);
-  const box = (left: number, top: number, cost: number, align: Candidate["align"] = "center"): Candidate => ({ box: rectAt(left, top, m.width, m.height), text: m, align, cost });
-  const candidates = O.bar
-    ? [box(at - m.width / 2, plot.top - pad - m.height, 0), box(at + pad, plot.top, pad, "left"), box(at - pad - m.width, plot.top, pad, "right")]
-    : [box(right(plot) - m.width, at - pad - m.height, 0, "right"), box(right(plot) - m.width, at + pad, pad, "right")];
-  return { marks, specs: [{ id: "value-line", text: vl.label, key: "value-line", role: "value-line-label", color, candidates }] };
 }
 
 type Name = { s: Seg; name: string; m: Measured; rate?: Measured };

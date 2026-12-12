@@ -1,3 +1,4 @@
+import { HeatmapState, BumpState, SmallMultiplesState, BoxPlotState, FunnelState, TreemapState } from "./analytics.ts";
 import * as z from "zod";
 import { AgendaState } from "./components/agenda.ts";
 import { BubbleMatrixState } from "./components/bubble.ts";
@@ -44,6 +45,12 @@ export const ChartSpec = z.discriminatedUnion("kind", [
   spec("agenda", filled(AgendaState, { chapters: 1 })),
   spec("processFlow", filled(ProcessFlowState, { steps: 1 })),
   spec("pie", filled(PieState, { slices: 1 })),
+  spec("heatmap", filled(HeatmapState, { rows: 1, columns: 1 })),
+  spec("bump", filled(BumpState, { rows: 1, columns: 2 })),
+  spec("smallMultiples", filled(SmallMultiplesState, { rows: 1, columns: 1 })),
+  spec("boxPlot", filled(BoxPlotState, { rows: 1 })),
+  spec("funnel", filled(FunnelState, { items: 1 })),
+  spec("treemap", filled(TreemapState, { items: 1 })),
   spec("symbol", SymbolState.partial().required({ kind: true })),
 ]);
 export type ChartSpec = z.infer<typeof ChartSpec>;

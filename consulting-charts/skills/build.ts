@@ -172,6 +172,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       outDir: join(SKILL, "scripts"),
       emptyOutDir: false,
       minify: false,
+      license: { fileName: "THIRD-PARTY.md" },
       rollupOptions: { external: [/^@reductoai\//], output: { banner: banner() } },
     },
   });

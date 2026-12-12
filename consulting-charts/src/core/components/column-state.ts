@@ -10,6 +10,28 @@ export const ValueLine = z.strictObject({
 });
 export type ValueLine = z.infer<typeof ValueLine>;
 
+export const ReferenceLine = ValueLine.extend({
+  axis: z.enum(["primary", "secondary"]).optional(),
+  extend: z.boolean().optional(),
+});
+export type ReferenceLine = z.infer<typeof ReferenceLine>;
+
+export const AverageLine = z.strictObject({
+  series: z.string().min(1).optional(),
+  weightBy: z.string().min(1).optional(),
+  label: z.string().optional(),
+  color: z.string().optional(),
+});
+export type AverageLine = z.infer<typeof AverageLine>;
+
+export const Callout = z.strictObject({
+  category: z.string().regex(/\S/),
+  series: z.string().regex(/\S/),
+  text: z.string().regex(/\S/),
+  color: z.string().optional(),
+});
+export type Callout = z.infer<typeof Callout>;
+
 /** A value-axis break: values from `from` to `to` share a short gap, so an outlier stays on the plot. */
 export const ValueBreak = z.strictObject({
   from: z.number(),
@@ -60,6 +82,8 @@ export const ErrorBarSpec = z.strictObject({
   to: z.string(),
   color: z.string().optional(),
   weight: z.number().optional(),
+  /** False draws a plain dumbbell connector and keeps both series in the legend. */
+  caps: z.boolean().optional(),
 });
 export type ErrorBarSpec = z.infer<typeof ErrorBarSpec>;
 
@@ -172,7 +196,12 @@ export const StackedColumnState = z.strictObject({
   secondaryAxisMax: z.number().optional(),
   cagrArrows: z.array(CagrArrowSpec),
   diffArrows: z.array(LevelDiffArrowSpec),
-  valueLine: ValueLine.nullable().optional(),
+  valueLine: ReferenceLine.nullable().optional(),
+  averageLines: z.array(AverageLine).optional(),
+  /** Strictly increasing ISO dates projected by elapsed time on a line chart. */
+  dateAxis: z.boolean().optional(),
+  referenceLines: z.array(ReferenceLine).optional(),
+  callouts: z.array(Callout).optional(),
   /** Value axis break: the range from..to is cut out of every bar that crosses it (not in 100% charts). */
   valueBreak: ValueBreak.nullable().optional(),
   /** Interpolate: a line runs straight across a blank cell instead of breaking. */

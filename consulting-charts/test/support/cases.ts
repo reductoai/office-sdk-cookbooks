@@ -1,3 +1,5 @@
+import * as charts from "../../src/core/analytics.ts";
+import * as samples from "../../src/core/analytics-samples.ts";
 // Perturbed variants of every demo component: data scale, label lengths, options, frame size and font size.
 import * as C from "../../src/core/components/index.ts";
 import { agendaScene } from "../../src/core/components/agenda.ts";
@@ -298,7 +300,37 @@ const chainPattern = (name: string, base: any): Case => ({
   },
 });
 
+const analytical = (name: string, base: Case["base"], scene: Case["scene"]): Case => ({
+  name,
+  base,
+  scene,
+  mutate: (s) => ({
+    ...s,
+    widthPt: pick([480, 620, 720]),
+    heightPt: pick([300, 350, 420]),
+    fontSize: pick([10, 12, 14]),
+    ...(s.items
+      ? { items: s.items.map((v: any) => ({ ...v, value: Math.round(v.value * (0.7 + rnd())) })) }
+      : { rows: s.rows.map((r: any) => ({ ...r, values: r.values.map((v: number) => v + Math.round(rnd() * 10)) })) }),
+  }),
+});
 export const cases: Case[] = [
+  {
+    name: "horizontal-waterfall",
+    base: { ...C.DEFAULT_WATERFALL, orientation: "bar" },
+    scene: waterfallScene,
+    mutate: s => ({
+      ...s, reverseRows: pick([true, false]), fontSize: pick([10, 12, 14]),
+      widthPt: pick([600, 720, 864]), heightPt: pick([350, 400, 460]),
+    }),
+  },
+  analytical("heatmap", samples.DEFAULT_HEATMAP, charts.heatmapScene),
+  analytical("bump", samples.DEFAULT_BUMP, charts.bumpScene),
+  analytical("smallMultiples", samples.DEFAULT_SMALL_MULTIPLES, charts.smallMultiplesScene),
+  analytical("boxPlot", samples.DEFAULT_BOX_PLOT, charts.boxPlotScene),
+  analytical("funnel", samples.DEFAULT_FUNNEL, charts.funnelScene),
+  analytical("treemap", samples.DEFAULT_TREEMAP, charts.treemapScene),
+
   logoWallCase("logo-wall", DEFAULT_LOGO_WALL),
   logoWallCase("logo-wall-rows", { ...DEFAULT_LOGO_WALL, layout: "rows" }),
   logoWallCase("logo-wall-plain", { ...DEFAULT_LOGO_WALL, groups: [{ label: "", logos: DEFAULT_LOGO_WALL.groups.flatMap((g) => g.logos) }] }),

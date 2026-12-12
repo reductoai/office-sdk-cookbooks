@@ -148,6 +148,12 @@ their meaning, taken from the source, and a full sample.
 | `processFlow` | Process Flow | Project phases, value chains and workplans: a pentagon and chevrons over a table of text boxes. | [processFlow.md](references/processFlow.md) |
 | `processFlow` | Value chain (sample `DEFAULT_VALUE_CHAIN`) | A value chain: steps under phase groups, core processes as boxes, support activities spanning all steps. | [processFlow.md](references/processFlow.md) |
 | `pie` | Pie / Doughnut | Shares of one total with few slices: mix, split of a sample, revenue by segment. | [pie.md](references/pie.md) |
+| `heatmap` | Heatmap | Compare values across a matrix using a shared color scale. | [heatmap.md](references/heatmap.md) |
+| `bump` | Bump chart | Track changes in rank over successive periods. | [bump.md](references/bump.md) |
+| `smallMultiples` | Small multiples | Compare aligned trends or bars across a grid with a shared value scale. | [smallMultiples.md](references/smallMultiples.md) |
+| `boxPlot` | Box and whisker | Compare distributions, medians and outliers from raw observations. | [boxPlot.md](references/boxPlot.md) |
+| `funnel` | Funnel | Compare volumes across successive stages. | [funnel.md](references/funnel.md) |
+| `treemap` | Treemap | Compare shares of a total by area. | [treemap.md](references/treemap.md) |
 | `symbol` | Harvey Ball / Checkbox | A rating or yes / no mark placed next to text, outside a table. | [symbol.md](references/symbol.md) |
 <!-- /charts -->
 

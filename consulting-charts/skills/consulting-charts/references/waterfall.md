@@ -4,6 +4,7 @@ Best for: P&L bridges (Revenue -> Gross Margin -> EBIT), variance analysis, and 
 
 What it can show:
 
+- Horizontal bars with optional reverseRows, or vertical columns
 - Subtotals & Totals
 - Stacked step series
 - Connectors
@@ -125,6 +126,9 @@ const WaterfallCagr = z.strictObject({
 });
 
 const WaterfallState = z.strictObject({
+  orientation: z.enum(["column","bar"]).optional(),
+  /** Place the first horizontal bar at the bottom, preserving the running total order. */
+  reverseRows: z.boolean().optional(),
   /** Per-label edits; a column's own value label has no series. */
   labels: z.array(LabelOverride).optional(),
   /** A value line: a dashed rule across the plot at a value. */

@@ -9,7 +9,7 @@ import {
   EPS,
   SPACE,
   STROKE,
-  axis,
+  axis, breakUnder,
   categoryAxis,
   bottom,
   centre,
@@ -76,6 +76,12 @@ export const MekkoState = z.strictObject({
     .nullable()
     .optional(),
   /** Show the value axis and name series right of the last column; by default it is hidden and series are named left of the first. */
+  /** Trace the exposed edge of the columns. */
+  ridge: z.boolean().optional(),
+  axisMax: z.number().positive().optional(),
+  gridlines: z.boolean().optional(),
+  /** Mean column height on a unit axis, optionally weighted by column width. */
+  average: z.enum(["mean","weighted"]).optional(),
   percentAxis: z.boolean().optional(),
   /** "unit": columns are as tall as their totals on one scale and segments show values (Mekko with unit axis). */
   axis: z.enum(["percent", "unit"]).optional(),
@@ -161,7 +167,7 @@ function layout(state: MekkoState) {
   });
   const basis = cols.map((c, ci) => (unit ? Math.max(0, state.columns[ci]!.width ?? c.total) : c.total));
   const basisSum = sum(basis) || 1;
-  const top = unit ? Math.max(EPS, ...cols.map((c) => c.total)) : 100;
+  const top = unit ? Math.max(EPS, state.axisMax ?? 0, ...cols.map((c) => c.total)) : 100;
   const valueScale = (plot: Rect) => {
     const d = fitTicks((k) => linear(0, top, k, { min: 0, max: top }), plot.height, () => lineHeight(fs), em(fs, SPACE.tickSpace));
     return scale(d, bottom(plot), plot.top);
@@ -209,7 +215,7 @@ function layout(state: MekkoState) {
     });
     return { ...c, x0, x1, rects };
   });
-  return { W, H, fs, frame, pad, unit, fmt, plot, columns, names, gutter, valueAxis, categories, totals, span, bracketSlot: slots.at(-1)! };
+  return { y, basis, W, H, fs, frame, pad, unit, fmt, plot, columns, names, gutter, valueAxis, categories, totals, span, bracketSlot: slots.at(-1)! };
 }
 
 /** The Mekko as marks: segments, the value axis, the bracket and every label placed in one call. */
@@ -240,6 +246,38 @@ export function mekkoScene(state: MekkoState): Scene {
       });
     }),
   );
+  if (state.ridge) {
+    const ridge = columns.flatMap((c) => {
+      const y = c.rects.at(-1)?.top ?? bottom(plot);
+      return [
+        { x: c.x0, y },
+        { x: c.x1, y },
+      ];
+    });
+    marks.push({ kind: "path", role: "ridge", points: ridge, stroke: { color: COLORS.ink, weight: STROKE.axis * 2 } });
+  }
+  if (state.gridlines)
+    for (const v of L.y.ticks) {
+      const y = L.y.map(v);
+      marks.push({
+        ...line({ x: plot.left, y }, { x: right(plot), y }, "grid", { color: COLORS.hairline, weight: STROKE.grid }),
+        obstacle: "none",
+      });
+    }
+  if (state.average && L.unit) {
+    const weights = L.basis.map((w) => (state.average === "weighted" ? w : 1));
+    if (sum(weights) > 0) {
+      const y = L.y.map(sum(columns.map((c, i) => c.total * weights[i]!)) / sum(weights));
+      marks.push({
+        ...line({ x: plot.left, y }, { x: right(plot), y }, "average", {
+          color: COLORS.ink,
+          weight: STROKE.axis,
+          dash: "dash",
+        }),
+        breaks: true,
+      });
+    }
+  }
   if (L.valueAxis) marks.push(...L.valueAxis.marks(plot));
 
   // Series names beside the first column (the last with the axis shown), each sliding along it to stay clear.
@@ -296,7 +334,7 @@ export function mekkoScene(state: MekkoState): Scene {
 
   const placement = place(specs, marks, inset(frame, 0), fs);
   marks.push(...labelMarks(placement));
-  return { width: L.W, height: L.H, marks, dropped: placement.dropped };
+  return { width: L.W, height: L.H, marks: state.average ? breakUnder(marks, placement) : marks, dropped: placement.dropped };
 }
 
 /** Where a universal connector can attach: each segment's top corners and each column's base corners. */

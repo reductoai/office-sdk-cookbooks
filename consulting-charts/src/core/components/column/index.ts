@@ -1,3 +1,4 @@
+import type { LayerDefinition } from "../../chart/layers.ts";
 // The column family's component: stacked, clustered and 100% columns and bars, combos, and the line and area charts.
 import type { PptxComponent } from "@reductoai/pptx/components";
 import type { Slide } from "@reductoai/pptx/officejs";
@@ -14,7 +15,8 @@ export { columnScene } from "./scene.ts";
 export { legendOf, type LegendPosition } from "./data.ts";
 
 /** A line or area chart is drawn by the line scene; every other member of the family by the column scene. */
-export const familyScene = (state: StackedColumnState): Scene => (isLineChart(state) ? lineScene(state) : columnLayout(state).scene);
+export const familyScene = (state: StackedColumnState, overlays: readonly LayerDefinition[] = []): Scene =>
+  isLineChart(state) ? lineScene(state, overlays) : columnLayout(state, overlays).scene;
 
 /** Points per value unit on the primary axis; null when the axis is not linear (100%, log or cut) or has no bars. */
 export function valueScaleOf(state: StackedColumnState): number | null {
@@ -105,7 +107,7 @@ export function chartTitle(s: StackedColumnState): string {
   const lines = s.series.filter(isLine).length;
   const bar = s.orientation === "bar";
   if (lines > 0 && lines === s.series.length) {
-    if (s.errorBars?.length) return bar ? "Football Field" : "Line Chart";
+    if (s.errorBars?.length) return bar ? (s.errorBars.every(b=>b.caps===false) ? "Dumbbell Chart" : "Football Field") : "Line Chart";
     return bar ? "Profile Chart" : "Line Chart";
   }
   if (lines > 0) return "Combination Chart";

@@ -1,3 +1,4 @@
+import { sectors } from "../chart/sectors.ts";
 import { isDark } from "../chart/theme.ts";
 import type { PptxComponent } from "@reductoai/pptx/components";
 import {
@@ -31,7 +32,6 @@ import {
   legend,
   nearestIn,
   place,
-  radians,
   reachAt,
   rectAt,
   rectInDisc,
@@ -126,14 +126,9 @@ export function placeSlices(state: PieState): PlacedSlice[] {
         : state.order === "sheet-ccw"
           ? [...coloured].reverse()
           : coloured;
-  const total = sorted.reduce((t, s) => t + s.value, 0) || 1;
-  let at = radians(state.rotation);
-  return sorted.map((s) => {
-    const sweep = (s.value / total) * 2 * Math.PI;
-    const placed = { ...s, from: at, to: at + sweep, share: s.value / total };
-    at += sweep;
-    return placed;
-  });
+  return sectors(sorted, state.rotation).map(({ data, startAngle, endAngle, share }) => ({
+    ...data, from: startAngle, to: endAngle, share,
+  }));
 }
 
 function valueText(state: PieState, s: PlacedSlice): string {

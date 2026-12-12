@@ -5,6 +5,7 @@ Best for: 2D market sizing (region width × product mix height) and competitive 
 What it can show:
 
 - Proportional column widths
+- Ridge outline, gridlines and unit-axis maximum, mean or weighted mean
 - Segment % & absolute labels
 - Share span bracket
 
@@ -51,6 +52,12 @@ const MekkoState = z.strictObject({
     .nullable()
     .optional(),
   /** Show the value axis and name series right of the last column; by default it is hidden and series are named left of the first. */
+  /** Trace the exposed edge of the columns. */
+  ridge: z.boolean().optional(),
+  axisMax: z.number().positive().optional(),
+  gridlines: z.boolean().optional(),
+  /** Mean column height on a unit axis, optionally weighted by column width. */
+  average: z.enum(["mean","weighted"]).optional(),
   percentAxis: z.boolean().optional(),
   /** "unit": columns are as tall as their totals on one scale and segments show values (Mekko with unit axis). */
   axis: z.enum(["percent", "unit"]).optional(),

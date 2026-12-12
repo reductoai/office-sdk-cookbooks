@@ -22,9 +22,10 @@ export const CHART_CATALOG: readonly ChartCatalogEntry[] = [
     bestFor:
       "Time-series evolution, revenue mix, side-by-side comparisons (clustered), ranked players (bar, sorted), price curves (line), mix over time (area: area true, stacked or 100%), revenue with margin (combination) and valuation ranges (football field: bar orientation, line series, errorBars).",
     keyAnnotations: [
-      "series[].type: column | line; axis: primary | secondary; marker; smooth; lineStyle; labels",
+      "series[].type: column | line | net | table; axis: primary | secondary; marker; smooth; lineStyle; labels",
       "errorBars: [{ from, to, weight }] between two series",
       "orientation: column | bar",
+      "dateAxis projects ISO dates by elapsed time on lines. averageLines recompute on edits and accept series and weightBy.",
       "area: true draws the stacked or 100% layout as areas",
       "layout: stacked | 100% | clustered",
       "categoryOrder: sheet | reverse | descending | ascending",
@@ -47,6 +48,7 @@ export const CHART_CATALOG: readonly ChartCatalogEntry[] = [
     bestFor:
       "P&L bridges (Revenue -> Gross Margin -> EBIT), variance analysis, and cash flow walks.",
     keyAnnotations: [
+      "Horizontal bars with optional reverseRows, or vertical columns",
       "Subtotals & Totals",
       "Stacked step series",
       "Connectors",
@@ -61,6 +63,7 @@ export const CHART_CATALOG: readonly ChartCatalogEntry[] = [
     bestFor: "2D market sizing (region width × product mix height) and competitive share maps.",
     keyAnnotations: [
       "Proportional column widths",
+      "Ridge outline, gridlines and unit-axis maximum, mean or weighted mean",
       "Segment % & absolute labels",
       "Share span bracket",
     ],
@@ -232,6 +235,18 @@ export const CHART_CATALOG: readonly ChartCatalogEntry[] = [
       "Title in the doughnut hole",
     ],
   },
+  { kind: "heatmap", componentType: "reducto.heatmap", name: "Heatmap", rendering: "native-shapes",
+    bestFor: "Compare values across a matrix using a shared color scale.", keyAnnotations: ["Rows of values by column, optional [min, max] domain"] },
+  { kind: "bump", componentType: "reducto.bump", name: "Bump chart", rendering: "native-shapes",
+    bestFor: "Track changes in rank over successive periods.", keyAnnotations: ["Highest value first unless ascending is true"] },
+  { kind: "smallMultiples", componentType: "reducto.smallMultiples", name: "Small multiples", rendering: "native-shapes",
+    bestFor: "Compare aligned trends or bars across a grid with a shared value scale.", keyAnnotations: ["Set across and mark (line or bar)"] },
+  { kind: "boxPlot", componentType: "reducto.boxPlot", name: "Box and whisker", rendering: "native-shapes",
+    bestFor: "Compare distributions, medians and outliers from raw observations.", keyAnnotations: ["Inclusive quartiles, whiskers and individual outliers"] },
+  { kind: "funnel", componentType: "reducto.funnel", name: "Funnel", rendering: "native-shapes",
+    bestFor: "Compare volumes across successive stages.", keyAnnotations: ["Stages in input order, widths proportional to values"] },
+  { kind: "treemap", componentType: "reducto.treemap", name: "Treemap", rendering: "native-shapes",
+    bestFor: "Compare shares of a total by area.", keyAnnotations: ["Binary area partition with optional per-item colors"] },
   {
     kind: "symbol",
     componentType: "reducto.symbol",

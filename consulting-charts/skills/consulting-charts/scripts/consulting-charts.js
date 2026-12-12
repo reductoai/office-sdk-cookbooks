@@ -1,4 +1,4 @@
-// consulting-charts, built from src/core 0ee6e164c2091184. Do not edit.
+// consulting-charts, built from src/core 73a119c5d1151321. Do not edit.
 import { componentId, groupFallback, insertComponent, listComponents, updateComponent } from "@reductoai/pptx/components";
 import { PowerPointPresentation } from "@reductoai/pptx/officejs";
 // src/core/chart/geom.ts
@@ -2900,7 +2900,7 @@ function textMark(m, at, ax, ay, style, role, key) {
 		}
 	};
 }
-var line = (a, b, role, stroke = AXIS_STROKE, key) => ({
+var line$1 = (a, b, role, stroke = AXIS_STROKE, key) => ({
 	kind: "line",
 	role,
 	key,
@@ -2978,7 +2978,7 @@ function axis(spec) {
 				y: base + out * d
 			};
 			const tick = spec.ticks === false ? [] : [{
-				...line(vertical ? {
+				...line$1(vertical ? {
 					x: edge,
 					y: pos
 				} : {
@@ -3176,13 +3176,13 @@ function boxTexts(items) {
 }
 /** Axis break marks: two short parallel slashes across an axis at (x, y), in a gap `gap` long; vertical by default. */
 function breakMarks(x, y, gap, horizontal = false) {
-	return [-gap / 4, gap / 4].map((d) => horizontal ? line({
+	return [-gap / 4, gap / 4].map((d) => horizontal ? line$1({
 		x: x + d - gap / 6,
 		y: y + gap / 2
 	}, {
 		x: x + d + gap / 6,
 		y: y - gap / 2
-	}, "break") : line({
+	}, "break") : line$1({
 		x: x - gap / 2,
 		y: y + d + gap / 6
 	}, {
@@ -10122,7 +10122,7 @@ function agendaScene(state) {
 		});
 		else if (style === "flat" && i > 0 && !rows[i - 1].line.on) {
 			const y = top - gap / 2;
-			marks.push(line({
+			marks.push(line$1({
 				x: left,
 				y
 			}, {
@@ -10247,6 +10247,22 @@ var ValueLine = strictObject({
 	label: string().optional(),
 	color: string().optional()
 });
+var ReferenceLine = ValueLine.extend({
+	axis: _enum(["primary", "secondary"]).optional(),
+	extend: boolean().optional()
+});
+var AverageLine = strictObject({
+	series: string().min(1).optional(),
+	weightBy: string().min(1).optional(),
+	label: string().optional(),
+	color: string().optional()
+});
+var Callout = strictObject({
+	category: string().regex(/\S/),
+	series: string().regex(/\S/),
+	text: string().regex(/\S/),
+	color: string().optional()
+});
 /** A value-axis break: values from `from` to `to` share a short gap, so an outlier stays on the plot. */
 var ValueBreak = strictObject({
 	from: number(),
@@ -10307,7 +10323,9 @@ var ErrorBarSpec = strictObject({
 	from: string(),
 	to: string(),
 	color: string().optional(),
-	weight: number().optional()
+	weight: number().optional(),
+	/** False draws a plain dumbbell connector and keeps both series in the legend. */
+	caps: boolean().optional()
 });
 var StackedColumnCategory = strictObject({
 	label: string().regex(/\S/),
@@ -10427,7 +10445,12 @@ var StackedColumnState = strictObject({
 	secondaryAxisMax: number().optional(),
 	cagrArrows: array(CagrArrowSpec),
 	diffArrows: array(LevelDiffArrowSpec),
-	valueLine: ValueLine.nullable().optional(),
+	valueLine: ReferenceLine.nullable().optional(),
+	averageLines: array(AverageLine).optional(),
+	/** Strictly increasing ISO dates projected by elapsed time on a line chart. */
+	dateAxis: boolean().optional(),
+	referenceLines: array(ReferenceLine).optional(),
+	callouts: array(Callout).optional(),
 	/** Value axis break: the range from..to is cut out of every bar that crosses it (not in 100% charts). */
 	valueBreak: ValueBreak.nullable().optional(),
 	/** Interpolate: a line runs straight across a blank cell instead of breaking. */
@@ -11607,7 +11630,7 @@ function bubbleScene(input) {
 	};
 	const inner = (pos, lo, hi) => pos > lo + STROKE.axis && pos < hi - STROKE.axis;
 	if (state.gridlines && state.gridlines !== "vertical") {
-		for (const v of y.ticks) if (inner(y.map(v), plot.top, bottom(plot))) marks.push(line({
+		for (const v of y.ticks) if (inner(y.map(v), plot.top, bottom(plot))) marks.push(line$1({
 			x: plot.left,
 			y: y.map(v)
 		}, {
@@ -11616,7 +11639,7 @@ function bubbleScene(input) {
 		}, "grid", grid));
 	}
 	if (state.gridlines && state.gridlines !== "horizontal") {
-		for (const v of x.ticks) if (inner(x.map(v), plot.left, right(plot))) marks.push(line({
+		for (const v of x.ticks) if (inner(x.map(v), plot.left, right(plot))) marks.push(line$1({
 			x: x.map(v),
 			y: plot.top
 		}, {
@@ -11627,14 +11650,14 @@ function bubbleScene(input) {
 	const shown = (v, s) => v !== void 0 && (!s.log || v > 0);
 	const sx = shown(state.xSplit, x) ? x.map(state.xSplit) : NaN;
 	const sy = shown(state.ySplit, y) ? y.map(state.ySplit) : NaN;
-	if (inner(sx, plot.left, right(plot))) marks.push(line({
+	if (inner(sx, plot.left, right(plot))) marks.push(line$1({
 		x: sx,
 		y: plot.top
 	}, {
 		x: sx,
 		y: bottom(plot)
 	}, "partition"));
-	if (inner(sy, plot.top, bottom(plot))) marks.push(line({
+	if (inner(sy, plot.top, bottom(plot))) marks.push(line$1({
 		x: plot.left,
 		y: sy
 	}, {
@@ -11643,9 +11666,9 @@ function bubbleScene(input) {
 	}, "partition"));
 	for (const part of state.partitions ?? []) {
 		const seg = partitionEnds(part, plot, x.map, y.map, state.points);
-		if (seg) marks.push(line(seg[0], seg[1], "partition"));
+		if (seg) marks.push(line$1(seg[0], seg[1], "partition"));
 	}
-	if (!y.log && y.min < 0 && y.max > 0) marks.push(line({
+	if (!y.log && y.min < 0 && y.max > 0) marks.push(line$1({
 		x: plot.left,
 		y: y.map(0)
 	}, {
@@ -11662,7 +11685,7 @@ function bubbleScene(input) {
 		[br, bl],
 		[bl, tl]
 	]) marks.push({
-		...line(a, b, "frame"),
+		...line$1(a, b, "frame"),
 		obstacle: "none"
 	});
 	const yMarks = yAxis.marks(plot);
@@ -11727,7 +11750,7 @@ function bubbleScene(input) {
 		});
 		const seg = clipSegment([at(plot.left), at(right(plot))], plot);
 		if (seg) marks.push({
-			...line(seg[0], seg[1], "trend", {
+			...line$1(seg[0], seg[1], "trend", {
 				color: COLORS.ink,
 				weight: STROKE.trend
 			}),
@@ -12344,7 +12367,7 @@ function ganttPoints(state) {
 		});
 	});
 }
-var rule = (x0, y0, x1, y1, role, stroke, obstacle = "none") => ({
+var rule$1 = (x0, y0, x1, y1, role, stroke, obstacle = "none") => ({
 	kind: "line",
 	role,
 	seg: [{
@@ -12450,7 +12473,7 @@ function ganttScene(state) {
 		weight: STROKE.axis
 	};
 	for (const s of l.shades) marks.push(shape("shade", rectAt(x.map(s.a), body.top, x.map(s.b) - x.map(s.a), body.height), s.color ?? COLORS.shade, void 0, { obstacle: "none" }));
-	for (const t of x.ticks) if (t > l.lo) marks.push(rule(x.map(t), body.top, x.map(t), bottom(body), "grid", {
+	for (const t of x.ticks) if (t > l.lo) marks.push(rule$1(x.map(t), body.top, x.map(t), bottom(body), "grid", {
 		color: COLORS.grid,
 		weight: STROKE.grid
 	}));
@@ -12458,7 +12481,7 @@ function ganttScene(state) {
 		const top = i * l.tierH;
 		for (const c of tier.cells) {
 			const [x0, x1] = [x.map(c.start), x.map(c.end)];
-			if (c.start > l.lo) marks.push(rule(x0, top, x0, top + l.tierH, "calendar-rule", thin));
+			if (c.start > l.lo) marks.push(rule$1(x0, top, x0, top + l.tierH, "calendar-rule", thin));
 			const name = c.names.find((n) => lineWidth(n, l.bold) + 2 * pad <= x1 - x0);
 			if (name) marks.push({
 				kind: "text",
@@ -12473,7 +12496,7 @@ function ganttScene(state) {
 				}
 			});
 		}
-		if (i) marks.push(rule(time.left, top, time.right, top, "calendar-rule", thin));
+		if (i) marks.push(rule$1(time.left, top, time.right, top, "calendar-rule", thin));
 	});
 	const titleRow = rectAt(0, l.header - l.tierH, W, l.tierH);
 	const titles = [[
@@ -12499,7 +12522,7 @@ function ganttScene(state) {
 		left,
 		width: w
 	}, align, "column-title", l.floor));
-	marks.push(rule(0, l.header, W, l.header, "header-rule", axisStroke), rule(0, bottom(body), W, bottom(body), "header-rule", axisStroke));
+	marks.push(rule$1(0, l.header, W, l.header, "header-rule", axisStroke), rule$1(0, bottom(body), W, bottom(body), "header-rule", axisStroke));
 	l.rows.forEach(({ line, rect, cy, items }, i) => {
 		const cell = (left, width) => ({
 			...rect,
@@ -12507,7 +12530,7 @@ function ganttScene(state) {
 			width
 		});
 		if (line.kind === "group") {
-			if (i) marks.push(rule(0, rect.top, W, rect.top, "group-rule", thin));
+			if (i) marks.push(rule$1(0, rect.top, W, rect.top, "group-rule", thin));
 			specs.push(cellSpec("group:" + i, line.title, l.bold, cell(0, l.labelW), "left", "group", l.floor));
 			return;
 		}
@@ -12519,7 +12542,7 @@ function ganttScene(state) {
 			x: l.statusX + (W - l.statusX) / 2,
 			y: rect.top + rect.height / 2
 		}, Math.min(l.ball, rect.height) / 2, row.progress, COLORS.ink));
-		if (row.separator) marks.push(rule(0, bottom(rect), W, bottom(rect), "separator", thin));
+		if (row.separator) marks.push(rule$1(0, bottom(rect), W, bottom(rect), "separator", thin));
 		const room = cell(time.left, time.right - time.left);
 		for (const p of [...items.filter((q) => q.drop), ...items.filter((q) => !q.drop)]) {
 			const key = ITEM_KEY(n, p.k);
@@ -12570,7 +12593,7 @@ function ganttScene(state) {
 		const at = x.map(d.ms);
 		const key = "date-line:" + i;
 		datelines.push({
-			...rule(at, body.top, at, bottom(body), "date-line", {
+			...rule$1(at, body.top, at, bottom(body), "date-line", {
 				color: d.color,
 				weight: STROKE.heavy,
 				dash: "longDash"
@@ -12727,6 +12750,12 @@ var MekkoState = strictObject({
 		label: string().optional()
 	}).nullable().optional(),
 	/** Show the value axis and name series right of the last column; by default it is hidden and series are named left of the first. */
+	/** Trace the exposed edge of the columns. */
+	ridge: boolean().optional(),
+	axisMax: number().positive().optional(),
+	gridlines: boolean().optional(),
+	/** Mean column height on a unit axis, optionally weighted by column width. */
+	average: _enum(["mean", "weighted"]).optional(),
 	percentAxis: boolean().optional(),
 	/** "unit": columns are as tall as their totals on one scale and segments show values (Mekko with unit axis). */
 	axis: _enum(["percent", "unit"]).optional(),
@@ -12842,7 +12871,7 @@ var DEFAULT_MEKKO = {
 };
 var sum$3 = (xs) => xs.reduce((a, b) => a + b, 0);
 /** Geometry shared by the scene and the connector points: the plot, each column's band and segment rects. */
-function layout$1(state) {
+function layout$2(state) {
 	const W = state.widthPt;
 	const H = state.heightPt;
 	const fs = fontSizeOf(state);
@@ -12861,7 +12890,7 @@ function layout$1(state) {
 	});
 	const basis = cols.map((c, ci) => unit ? Math.max(0, state.columns[ci].width ?? c.total) : c.total);
 	const basisSum = sum$3(basis) || 1;
-	const top = unit ? Math.max(EPS, ...cols.map((c) => c.total)) : 100;
+	const top = unit ? Math.max(EPS, state.axisMax ?? 0, ...cols.map((c) => c.total)) : 100;
 	const valueScale = (plot) => {
 		return scale(fitTicks((k) => linear(0, top, k, {
 			min: 0,
@@ -12918,6 +12947,8 @@ function layout$1(state) {
 	const y = valueScale(plot);
 	const xs = bands(plot);
 	return {
+		y,
+		basis,
 		W,
 		H,
 		fs,
@@ -12953,7 +12984,7 @@ function layout$1(state) {
 }
 /** The Mekko as marks: segments, the value axis, the bracket and every label placed in one call. */
 function mekkoScene(state) {
-	const L = layout$1(state);
+	const L = layout$2(state);
 	const { fs, frame, pad, plot, columns } = L;
 	const marks = [];
 	const specs = [];
@@ -12987,6 +13018,63 @@ function mekkoScene(state) {
 			home: centred(centre(rect), shapes[0]).box
 		});
 	}));
+	if (state.ridge) {
+		const ridge = columns.flatMap((c) => {
+			const y = c.rects.at(-1)?.top ?? bottom(plot);
+			return [{
+				x: c.x0,
+				y
+			}, {
+				x: c.x1,
+				y
+			}];
+		});
+		marks.push({
+			kind: "path",
+			role: "ridge",
+			points: ridge,
+			stroke: {
+				color: COLORS.ink,
+				weight: STROKE.axis * 2
+			}
+		});
+	}
+	if (state.gridlines) for (const v of L.y.ticks) {
+		const y = L.y.map(v);
+		marks.push({
+			...line$1({
+				x: plot.left,
+				y
+			}, {
+				x: right(plot),
+				y
+			}, "grid", {
+				color: COLORS.hairline,
+				weight: STROKE.grid
+			}),
+			obstacle: "none"
+		});
+	}
+	if (state.average && L.unit) {
+		const weights = L.basis.map((w) => state.average === "weighted" ? w : 1);
+		if (sum$3(weights) > 0) {
+			const y = L.y.map(sum$3(columns.map((c, i) => c.total * weights[i])) / sum$3(weights));
+			marks.push({
+				...line$1({
+					x: plot.left,
+					y
+				}, {
+					x: right(plot),
+					y
+				}, "average", {
+					color: COLORS.ink,
+					weight: STROKE.axis,
+					dash: "dash"
+				}),
+				breaks: true
+			});
+		}
+	}
 	if (L.valueAxis) marks.push(...L.valueAxis.marks(plot));
 	const edge = L.names === "left" ? columns[0] : columns.at(-1);
 	if (edge) {
@@ -13048,7 +13136,7 @@ function mekkoScene(state) {
 		const x1 = columns[b].x1;
 		const yb = bottom(L.bracketSlot) - SPACE.tick;
 		const ink = (a, b, c, d) => ({
-			...line({
+			...line$1({
 				x: a,
 				y: b
 			}, {
@@ -13083,13 +13171,13 @@ function mekkoScene(state) {
 	return {
 		width: L.W,
 		height: L.H,
-		marks,
+		marks: state.average ? breakUnder(marks, placement) : marks,
 		dropped: placement.dropped
 	};
 }
 /** Where a universal connector can attach: each segment's top corners and each column's base corners. */
 function mekkoPoints(state) {
-	const { plot, columns } = layout$1(state);
+	const { plot, columns } = layout$2(state);
 	return columns.flatMap((c) => {
 		const pair = (id, label, y) => [{
 			id: `${c.label}|${id}|a`,
@@ -13112,6 +13200,23 @@ var mekkoComponent = {
 	type: "reducto.mekko",
 	fallback: (state) => chartFallback(state, (slide) => renderMekko(slide, state))
 };
+// src/core/chart/sectors.ts
+/** Shared by placement and SVG. The caller has already chosen the drawing order. */
+function sectors(slices, rotation) {
+	const total = slices.reduce((sum, s) => sum + s.value, 0) || 1;
+	let angle = radians(rotation);
+	return slices.map((data) => {
+		const startAngle = angle;
+		const share = data.value / total;
+		angle += share * 2 * Math.PI;
+		return {
+			data,
+			startAngle,
+			endAngle: angle,
+			share
+		};
+	});
+}
 // src/core/components/pie.ts
 var PieSlice = strictObject({
 	label: string(),
@@ -13207,20 +13312,12 @@ function placeSlices(state) {
 		value: Math.max(0, s.value),
 		color: s.color || state.colors[i % Math.max(1, state.colors.length)] || COLORS.fallback
 	}));
-	const sorted = state.order === "asc-cw" ? [...coloured].sort((a, b) => a.value - b.value) : state.order === "desc-cw" ? [...coloured].sort((a, b) => b.value - a.value) : state.order === "sheet-ccw" ? [...coloured].reverse() : coloured;
-	const total = sorted.reduce((t, s) => t + s.value, 0) || 1;
-	let at = radians(state.rotation);
-	return sorted.map((s) => {
-		const sweep = s.value / total * 2 * Math.PI;
-		const placed = {
-			...s,
-			from: at,
-			to: at + sweep,
-			share: s.value / total
-		};
-		at += sweep;
-		return placed;
-	});
+	return sectors(state.order === "asc-cw" ? [...coloured].sort((a, b) => a.value - b.value) : state.order === "desc-cw" ? [...coloured].sort((a, b) => b.value - a.value) : state.order === "sheet-ccw" ? [...coloured].reverse() : coloured, state.rotation).map(({ data, startAngle, endAngle, share }) => ({
+		...data,
+		from: startAngle,
+		to: endAngle,
+		share
+	}));
 }
 function valueText(state, s) {
 	const pct = `${Math.round(s.share * 100)}%`;
@@ -13562,7 +13659,242 @@ var pieComponent = {
 	type: "reducto.pie",
 	fallback: (state) => chartFallback(state, (slide) => renderPie(slide, state))
 };
-// src/core/components/lines.ts
+// src/core/chart/layers.ts
+function layer(definition) {
+	return {
+		...definition,
+		kind: "custom"
+	};
+}
+/** One plan per render. Data, guides, geometry and label candidates share the same category order. */
+function planLayers(categories, horizontal, frame, fontSize, layers) {
+	const domain = (axis) => {
+		const values = layers.flatMap((l) => l.domains?.[axis] ?? []);
+		if (values.some((v) => !Number.isFinite(v))) throw new Error(`Invalid ${axis} domain value`);
+		return values;
+	};
+	const primary = domain("primary");
+	const secondary = domain("secondary");
+	const ordered = [...layers.filter((l) => l.phase !== "annotation"), ...layers.filter((l) => l.phase === "annotation")];
+	const guides = ordered.flatMap((l) => l.guides ?? []);
+	const indexes = /* @__PURE__ */ new Map();
+	categories.forEach((c, i) => {
+		if (!indexes.has(c)) indexes.set(c, i);
+	});
+	function layout(coords, slots) {
+		const anchors = /* @__PURE__ */ new Map();
+		const anchor = (category, series) => series && anchors.get(series)?.get(category) || coords.anchor(category, series);
+		const scale = (axis = "primary") => {
+			const s = coords[axis];
+			if (!s) throw new Error(`No ${axis} scale. Contribute values to domains.${axis} first.`);
+			return s;
+		};
+		const point = (category, value, axis) => {
+			const i = indexes.get(category);
+			if (i === void 0) throw new Error(`Unknown category "${category}"`);
+			if (!Number.isFinite(value)) throw new Error("Layer values must be finite");
+			const u = coords.centre(i), v = scale(axis).map(value);
+			return horizontal ? {
+				x: v,
+				y: u
+			} : {
+				x: u,
+				y: v
+			};
+		};
+		const marks = [], labels = [], dropped = [];
+		let offset = 0;
+		for (const l of ordered) {
+			const end = offset + (l.guides?.length ?? 0);
+			const out = l.layout({
+				plot: coords.plot,
+				frame,
+				fontSize,
+				categories,
+				horizontal,
+				scale,
+				point,
+				anchor,
+				slots: slots.slice(offset, end)
+			});
+			offset = end;
+			marks.push(...out.marks ?? []);
+			labels.push(...out.labels ?? []);
+			dropped.push(...out.dropped ?? []);
+			for (const a of out.anchors ?? []) {
+				if (!indexes.has(a.category)) throw new Error(`Unknown category "${a.category}"`);
+				if (anchor(a.category, a.series)) throw new Error(`Duplicate anchor for ${a.series} at ${a.category}`);
+				if (!anchors.has(a.series)) anchors.set(a.series, /* @__PURE__ */ new Map());
+				anchors.get(a.series).set(a.category, a.at);
+			}
+		}
+		return {
+			marks,
+			labels,
+			dropped
+		};
+	}
+	return {
+		primary,
+		secondary,
+		guides,
+		layout
+	};
+}
+// src/core/components/annotations.ts
+function rule(vl, index, horizontal, column) {
+	const id = index ? "value-line:" + index : "value-line";
+	return {
+		phase: "annotation",
+		domains: vl.extend ? { [vl.axis ?? "primary"]: [vl.value] } : {},
+		layout({ plot, scale, fontSize }) {
+			const s = scale(vl.axis);
+			if (vl.value < s.min || vl.value > s.max) return {};
+			const at = s.map(vl.value);
+			const color = vl.color ?? COLORS.ink;
+			const marks = [{
+				kind: "line",
+				role: "value-line",
+				key: id,
+				seg: horizontal ? [{
+					x: at,
+					y: plot.top
+				}, {
+					x: at,
+					y: bottom(plot)
+				}] : [{
+					x: plot.left,
+					y: at
+				}, {
+					x: right(plot),
+					y: at
+				}],
+				stroke: {
+					color,
+					weight: STROKE.axis,
+					dash: "dash"
+				},
+				breaks: true
+			}];
+			if (!vl.label) return { marks };
+			const m = measure(vl.label, { size: fontSize });
+			const pad = em(fontSize, SPACE.pad);
+			const box = (left, top, cost, align = "center") => ({
+				box: rectAt(left, top, m.width, m.height),
+				text: m,
+				align,
+				cost
+			});
+			const candidates = horizontal ? [
+				box(at - m.width / 2, plot.top - pad - m.height, 0),
+				box(at + pad, plot.top, pad, "left"),
+				box(at - pad - m.width, plot.top, pad, "right")
+			] : [
+				box(right(plot) - m.width, at - pad - m.height, 0, "right"),
+				box(right(plot) - m.width, at + pad, pad, "right"),
+				box(plot.left, at - pad - m.height, 2 * pad, "left"),
+				box(plot.left, at + pad, 2 * pad, "left")
+			];
+			return {
+				marks,
+				labels: [{
+					id,
+					text: vl.label,
+					key: id,
+					...column ? { role: "value-line-label" } : {},
+					color,
+					candidates
+				}]
+			};
+		}
+	};
+}
+function annotations(state, column) {
+	const rules = [...state.valueLine ? [state.valueLine] : [], ...state.referenceLines ?? []];
+	for (const avg of state.averageLines ?? []) {
+		const index = state.series.findIndex((s) => s.name === avg.series);
+		const weight = state.series.findIndex((s) => s.name === avg.weightBy);
+		const cols = state.series.flatMap((s, i) => !s.type || s.type === "column" ? [i] : []);
+		let total = 0, mass = 0;
+		for (const c of state.columns) {
+			const values = (index < 0 ? cols : [index]).map((i) => c.values[i]).filter((v) => v != null);
+			const w = weight < 0 ? 1 : c.values[weight];
+			if (!values.length || w == null || w <= 0) continue;
+			total += values.reduce((a, b) => a + b, 0) * w;
+			mass += w;
+		}
+		if (mass) rules.push({
+			value: total / mass,
+			label: avg.label ?? (avg.weightBy ? "Weighted average" : "Average"),
+			color: avg.color,
+			axis: state.series[index]?.axis,
+			extend: true
+		});
+	}
+	const layers = rules.map((v, i) => rule(v, i, state.orientation === "bar", column));
+	state.callouts?.forEach(({ category, series, text, color }, i) => layers.push({
+		phase: "annotation",
+		layout({ anchor, frame, fontSize }) {
+			const at = anchor(category, series);
+			if (!at) return { dropped: [{
+				text,
+				box: frame,
+				reason: `Missing callout anchor for ${series} at ${category}`
+			}] };
+			const id = "callout:" + i;
+			const r = em(fontSize, SPACE.pad);
+			const fill = color ?? COLORS.ink;
+			return {
+				marks: [{
+					kind: "disc",
+					role: "callout-point",
+					key: id,
+					disc: {
+						...at,
+						r
+					},
+					fill
+				}],
+				labels: [{
+					id,
+					key: id,
+					text,
+					role: "callout",
+					priority: 1,
+					color: fill,
+					candidates: around({
+						...at,
+						r
+					}, labelShapes(text, { size: fontSize }), frame, fontSize)
+				}]
+			};
+		}
+	}));
+	return layers;
+}
+// src/core/chart/overlay.ts
+/** Give every extra guide its own outer band unless the author explicitly shares a layer. */
+function overlayGuides(overlays, builtins) {
+	const outer = 1 + Math.max(0, ...builtins.map((g) => g.layer ?? 0));
+	return [...overlays.flatMap((o) => o.guides ?? []).map((g, i) => ({
+		layer: outer + i,
+		...g
+	})), ...builtins];
+}
+function applyOverlays(overlays, slots, context, marks, labels) {
+	let offset = 0;
+	for (const overlay of overlays) {
+		const end = offset + (overlay.guides?.length ?? 0);
+		const result = overlay.layout({
+			...context,
+			slots: slots.slice(offset, end)
+		});
+		marks.push(...result.marks ?? []);
+		labels.push(...result.labels ?? []);
+		offset = end;
+	}
+}
+// src/core/components/series.ts
 var isLine = (s) => s?.type === "line";
 var isNet = (s) => s?.type === "net";
 var isTable = (s) => s?.type === "table";
@@ -13628,7 +13960,7 @@ function seriesMarks(s, si, pts, drawLine) {
 	}] : []) : [];
 	return [...line, ...markers];
 }
-/** Error bars between two series at every category; a thin bar gets caps, a thick one is a football field bar. */
+/** A dumbbell link, capped error bar or thick football-field interval between two named series. */
 function errorBarMarks(series, bars, point, n, across) {
 	const index = (name) => series.findIndex((s) => s.name === name);
 	const cap = OFFICE.markerSize / 2;
@@ -13647,6 +13979,7 @@ function errorBarMarks(series, bars, point, n, across) {
 				seg: [p, q],
 				stroke
 			};
+			if (spec.caps === false) return [bar];
 			const w = stroke.weight;
 			if (w >= cap) return [{
 				kind: "rect",
@@ -13679,7 +14012,7 @@ function errorBarMarks(series, bars, point, n, across) {
 	});
 }
 /** Series a thin error bar spans stay unnamed and unlabelled. */
-var spanned = (series, bars) => new Set(bars.filter((b) => (b.weight ?? STROKE.axis) < OFFICE.markerSize / 2).flatMap((b) => [b.from, b.to]).map((n) => series.findIndex((s) => s.name === n)));
+var spanned = (series, bars) => new Set(bars.filter((b) => b.caps !== false && (b.weight ?? STROKE.axis) < OFFICE.markerSize / 2).flatMap((b) => [b.from, b.to]).map((n) => series.findIndex((s) => s.name === n)));
 /** Which categories a series labels. */
 function labelled(mode, values) {
 	const at = values.flatMap((v, ci) => v == null ? [] : [ci]);
@@ -13795,12 +14128,73 @@ function lineLabelSpecs(o) {
 }
 var overrideFor = (labels, series, category) => labels?.find((o) => (o.on ?? "value") === "value" && o.series === series && o.category === category);
 var formatted = (v, unit, o) => o?.text ?? fmtVal(v, o?.prefix ?? unit.prefix ?? "", o?.suffix ?? unit.suffix ?? "", o?.decimals ?? unit.decimals);
+/** Resolve axis ownership once, before docking. Project all geometry from the final scales. */
+function prepareSeries(state, cols, lines, is100) {
+	const onSec = (si) => is100 || state.series[si].axis === "secondary" && state.secondaryAxis !== false;
+	const primary = [], secondary = [];
+	for (const si of lines) {
+		const domain = onSec(si) ? secondary : primary;
+		for (const c of cols) {
+			const v = c.values[si];
+			if (v != null) domain.push(v);
+		}
+	}
+	function layout(p) {
+		const point = (si, ci) => {
+			const v = cols[ci]?.values[si];
+			const axis = onSec(si) && p.secondary ? p.secondary : p.primary;
+			return v == null ? null : p.project(ci, axis.map(v));
+		};
+		const points = /* @__PURE__ */ new Map();
+		const marks = [];
+		const native = [];
+		for (const si of lines) {
+			const series = state.series[si];
+			const raw = cols.map((_c, ci) => point(si, ci));
+			const pts = state.interpolate ? bridgeGaps(raw) : raw;
+			points.set(si, pts);
+			marks.push(...seriesMarks(series, si, pts, true));
+			if (state.orientation === "bar") continue;
+			const secondary = onSec(si) && !!p.secondary;
+			native.push({
+				name: series.name,
+				values: cols.map((c) => {
+					const v = c.values[si];
+					return v == null ? null : secondary ? v : p.nativeValue(v);
+				}),
+				color: series.color,
+				secondary,
+				weight: series.lineStyle === "none" ? 0 : STROKE.series,
+				marker: nativeMarker(series),
+				markerSize: OFFICE.lineMarkerSize,
+				dash: series.lineStyle === "dash",
+				smooth: series.smooth
+			});
+		}
+		const intervals = errorBarMarks(state.series, state.errorBars ?? [], point, cols.length, state.orientation === "bar");
+		const anchor = (si, ci) => cols[ci]?.values[si] == null ? void 0 : points.get(si)?.[ci] ?? void 0;
+		return {
+			points,
+			marks,
+			native,
+			intervals,
+			anchor
+		};
+	}
+	return {
+		onSec,
+		primary,
+		secondary,
+		layout
+	};
+}
+// src/core/components/lines.ts
 /** A line or area chart: no columns, upright. The column chart draws the rest. */
 /** A line or area chart's legend: as asked, else series names when there is more than one series. */
 var lineLegend = (s) => s.legendPosition ?? (s.series.length < 2 ? "none" : "series");
 var isLineChart = (s) => Boolean(s.area) || s.orientation !== "bar" && s.series.length > 0 && s.series.every(isLine);
 /** A line or area chart as a scene: native series on a pinned plot, kernel axes, labels placed in one call. */
-function lineScene(state) {
+function lineScene(state, extras = []) {
 	const fs = fontSizeOf(state);
 	const [W, H] = [state.widthPt, state.heightPt];
 	const frame = rectAt(0, 0, W, H);
@@ -13810,14 +14204,16 @@ function lineScene(state) {
 	const area = Boolean(state.area);
 	const cols = orderedColumns(state);
 	const n = cols.length;
+	const layers = planLayers(cols.map((c) => c.label), false, frame, fs, [...annotations(state, false), ...extras]);
 	const series = state.series;
 	const areaIdx = area ? series.flatMap((s, i) => isLine(s) || isNet(s) || isTable(s) ? [] : [i]) : [];
 	const is100 = areaIdx.length > 0 && layoutOf(state) === "100%";
 	const stack = state.segmentOrder === "reverse" ? areaIdx : [...areaIdx].reverse();
 	const lines = series.flatMap((s, i) => isLine(s) ? [i] : []);
-	const onSec = (si) => is100 || series[si].axis === "secondary" && state.secondaryAxis !== false;
-	const secLines = lines.filter(onSec);
-	const priLines = lines.filter((si) => !onSec(si));
+	const traces = prepareSeries(state, cols, lines, is100);
+	const { onSec } = traces;
+	const primaryValues = [...traces.primary, ...layers.primary];
+	const secondaryValues = [...traces.secondary, ...layers.secondary];
 	const legendPos = lineLegend(state);
 	const raw = (si, ci) => cols[ci].values[si];
 	const totals = cols.map((c) => areaIdx.reduce((a, si) => a + Math.max(0, c.values[si] ?? 0), 0));
@@ -13843,17 +14239,16 @@ function lineScene(state) {
 	};
 	const unit2 = {
 		...state.secondaryUnit,
-		decimals: state.secondaryUnit?.decimals ?? dataDecimals(secLines.flatMap((si) => cols.map((c) => c.values[si])))
+		decimals: state.secondaryUnit?.decimals ?? dataDecimals(secondaryValues)
 	};
 	const pct = (v, decimals = 0) => fmtVal(v * 100, "", "%", decimals);
 	const tickFmt = (u, percent) => (v, s) => percent ? pct(v, Math.max(0, s.decimals - 2)) : fmtVal(v, u.prefix ?? "", u.suffix ?? "", s.decimals);
 	const brk = !area && !state.logScale && state.valueBreak ? state.valueBreak : null;
 	const breakGap = em(fs, SPACE.breakGap);
 	const space = em(fs, SPACE.tickSpace);
-	const values = (idx) => idx.flatMap((si) => cols.flatMap((c) => c.values[si] == null ? [] : [c.values[si]]));
 	const domainFor = (plot, primary) => {
 		const len = plot.height;
-		const vs = primary ? [...area ? totals : [], ...values(priLines)] : values(secLines);
+		const vs = primary ? [...area ? totals : [], ...primaryValues] : secondaryValues;
 		let [lo, hi] = vs.length ? [Math.min(...vs), Math.max(...vs)] : [0, 1];
 		if (primary && area) lo = Math.min(lo, 0);
 		const fixed = primary ? {
@@ -13888,7 +14283,7 @@ function lineScene(state) {
 		const key = [plot.top, plot.height].join();
 		if (cache?.key !== key) {
 			const [r0, r1] = [bottom(plot), plot.top];
-			const y2 = secLines.length || is100 && lines.length ? scale(domainFor(plot, false), r0, r1) : null;
+			const y2 = secondaryValues.length || lines.some(onSec) ? scale(domainFor(plot, false), r0, r1) : null;
 			cache = {
 				key,
 				y: scale(domainFor(plot, true), r0, r1),
@@ -13901,7 +14296,7 @@ function lineScene(state) {
 		const s = scales(plot);
 		return (isLine(series[si]) && onSec(si) && s.y2 ? s.y2 : s.y).map(v);
 	};
-	const numeric = area ? null : numericCategories({
+	const numeric = state.dateAxis ? cols.map((c) => (parseDay(c.label) - parseDay(cols[0].label)) / DAY_MS) : area ? null : numericCategories({
 		bar: false,
 		order: [],
 		columns: cols
@@ -13995,7 +14390,7 @@ function lineScene(state) {
 		layer: 2,
 		size: () => legendPos === "right" ? gap + colLegend.width : 0
 	};
-	const guides = [
+	const guides = overlayGuides([layers], [
 		xAxis.guide,
 		...showAxis ? [yAxis.guide] : [],
 		...hasSec ? [y2Axis.guide] : [],
@@ -14005,7 +14400,7 @@ function lineScene(state) {
 			size: (p) => titleDrop(p) + (title ? title.height + pad : 0)
 		},
 		legendGuide
-	];
+	]);
 	const docked = dock(frame, guides, pad);
 	const slotOf = (g) => docked.slots[guides.indexOf(g)];
 	const plot = docked.plot;
@@ -14028,12 +14423,16 @@ function lineScene(state) {
 			weight: STROKE.grid
 		}
 	});
-	const pointOf = (si, ci) => raw(si, ci) == null ? null : {
-		x: x[ci],
-		y: yOf(plot, si, raw(si, ci))
-	};
+	const trace = traces.layout({
+		primary: y,
+		secondary: y2,
+		project: (ci, py) => ({
+			x: x[ci],
+			y: py
+		}),
+		nativeValue: (v) => y.log ? v : y.t(v)
+	});
 	const edgeY = (si, ci, which) => Math.max(plot.top, Math.min(bottom(plot), y.map(bands[ci][si][which])));
-	const linePts = lines.map((si) => (state.interpolate ? bridgeGaps : (p) => p)(cols.map((_c, ci) => pointOf(si, ci))));
 	const drawn = [...stack.map((si) => {
 		const edge = (k) => x.map((px, ci) => ({
 			x: px,
@@ -14047,32 +14446,16 @@ function lineScene(state) {
 			fill: series[si].color,
 			points: [...edge("top"), ...edge("bot").reverse()]
 		};
-	}), ...lines.flatMap((si, k) => seriesMarks(series[si], si, linePts[k], true))];
-	const plotT = (v) => y.log ? v : y.t(v);
+	}), ...trace.marks];
 	const nativeSeries = [...stack.map((si) => ({
 		name: series[si].name,
 		values: cols.map((_c, ci) => plotted(si, ci)),
 		color: series[si].color,
 		area: true
-	})), ...lines.map((si) => {
-		const [s, sec] = [series[si], onSec(si) && !!y2];
-		const values = cols.map((c) => c.values[si] == null ? null : sec ? c.values[si] : plotT(c.values[si]));
-		const look = {
-			marker: nativeMarker(s),
-			markerSize: OFFICE.lineMarkerSize,
-			dash: s.lineStyle === "dash",
-			smooth: s.smooth
-		};
-		return {
-			name: s.name,
-			values,
-			color: s.color,
-			secondary: sec,
-			weight: s.lineStyle === "none" ? 0 : STROKE.series,
-			...look
-		};
-	})];
+	})), ...trace.native];
 	const ends = (s) => [s.log ? s.min : s.t(s.min), s.log ? s.max : s.t(s.max)];
+	const { intervals } = trace;
+	if (!area) marks.push(...intervals);
 	marks.push({
 		kind: "native",
 		role: "chart",
@@ -14167,7 +14550,7 @@ function lineScene(state) {
 			align: ySide === "left" ? "left" : "right"
 		}, "axis-title", "axis-title"));
 	}
-	marks.push(...errorBarMarks(series, state.errorBars ?? [], (si, ci) => pointOf(si, ci), n, false));
+	if (area) marks.push(...intervals);
 	const legendSlot = slotOf(legendGuide);
 	if (legendPos === "top" || legendPos === "bottom" || legendPos === "right") {
 		const fitted = fitEntries(legendPos === "right" ? colLegend.marks({
@@ -14195,52 +14578,29 @@ function lineScene(state) {
 		marks.push(...a.marks);
 		specs.push(...a.labels);
 	}
-	if (state.valueLine && state.valueLine.value >= y.min && state.valueLine.value <= y.max) {
-		const vl = state.valueLine;
-		const at = y.map(vl.value);
-		marks.push({
-			kind: "line",
-			role: "value-line",
-			key: "value-line",
-			breaks: true,
-			seg: [{
-				x: plot.left,
-				y: at
-			}, {
-				x: right(plot),
-				y: at
-			}],
-			stroke: {
-				color: vl.color ?? COLORS.ink,
-				weight: STROKE.axis,
-				dash: "dash"
-			}
-		});
-		if (vl.label) {
-			const m = measure(vl.label, { size: fs });
-			const box = (top) => ({
-				box: rectAt(right(plot) - m.width, top, m.width, m.height),
-				text: m,
-				align: "right",
-				cost: 0
-			});
-			specs.push({
-				id: "value-line",
-				text: vl.label,
-				key: "value-line",
-				color: vl.color ?? COLORS.ink,
-				candidates: [box(at - pad - m.height), {
-					...box(at + pad),
-					cost: pad
-				}]
-			});
+	const extra = layers.layout({
+		plot,
+		primary: y,
+		secondary: y2,
+		centre: (i) => x[i],
+		anchor(category, name) {
+			const ci = cols.findIndex((c) => c.label === category);
+			const si = series.findIndex((s) => s.name === name);
+			if (ci < 0 || si < 0 || raw(si, ci) == null) return;
+			if (stack.includes(si)) return {
+				x: x[ci],
+				y: edgeY(si, ci, "top")
+			};
+			return trace.anchor(si, ci);
 		}
-	}
+	}, docked.slots);
+	marks.push(...extra.marks);
+	specs.push(...extra.labels);
 	const nameSlot = slotOf(nameGuide);
 	if (named.length) {
 		const anchor = (si) => {
 			if (!isLine(series[si])) return (edgeY(si, n - 1, "top") + edgeY(si, n - 1, "bot")) / 2;
-			return linePts[lines.indexOf(si)].findLast((p) => p !== null)?.y ?? null;
+			return trace.points.get(si).findLast((p) => p !== null)?.y ?? null;
 		};
 		const rows = named.flatMap((si) => {
 			const ay = anchor(si);
@@ -14410,7 +14770,7 @@ function lineScene(state) {
 		lines,
 		fs,
 		bounds: frame,
-		point: (si, ci) => linePts[lines.indexOf(si)][ci] ?? null,
+		point: (si, ci) => trace.points.get(si)[ci] ?? null,
 		unitOf: (si) => onSec(si) && y2 ? unit2 : unit,
 		skip: (si, ci) => lastLabel.get(si)?.ci === ci
 	}));
@@ -14420,7 +14780,11 @@ function lineScene(state) {
 		width: W,
 		height: H,
 		marks: breakUnder(marks, placed),
-		dropped: [...dropped, ...placed.dropped]
+		dropped: [
+			...dropped,
+			...extra.dropped,
+			...placed.dropped
+		]
 	};
 }
 /** The numeric x range a native XY chart pins so its points land on the scene's positions. */
@@ -14646,8 +15010,8 @@ function cutMarks(s, bars, fs, across) {
 				fill: COLORS.onDark,
 				rotation: degrees(angle)
 			},
-			line(across(u0, mid), across(u1, mid + dir * gap / 2), "cut-edge"),
-			line(across(u0, mid - dir * gap / 2), across(u1, mid), "cut-edge")
+			line$1(across(u0, mid), across(u1, mid + dir * gap / 2), "cut-edge"),
+			line$1(across(u0, mid - dir * gap / 2), across(u1, mid), "cut-edge")
 		];
 	});
 }
@@ -14947,54 +15311,6 @@ function totalSpecs(L) {
 		}, findOverride(D.state.labels, "total", c.label));
 	});
 }
-/** A dashed line across the plot; its label at the end away from the category labels. */
-function valueLine(L) {
-	const { O, s, plot } = L;
-	const vl = L.D.state.valueLine;
-	if (!vl || vl.value < s.min || vl.value > s.max) return {
-		marks: [],
-		specs: []
-	};
-	const at = s.map(vl.value);
-	const color = vl.color ?? COLORS.ink;
-	const [u0, u1] = O.bar ? [plot.top, bottom(plot)] : [plot.left, right(plot)];
-	const marks = [{
-		...line(O.pt(u0, at), O.pt(u1, at), "value-line", {
-			color,
-			weight: STROKE.axis,
-			dash: "dash"
-		}, "value-line"),
-		breaks: true
-	}];
-	if (!vl.label) return {
-		marks,
-		specs: []
-	};
-	const m = measure(vl.label, { size: L.fs });
-	const pad = em(L.fs, SPACE.pad);
-	const box = (left, top, cost, align = "center") => ({
-		box: rectAt(left, top, m.width, m.height),
-		text: m,
-		align,
-		cost
-	});
-	const candidates = O.bar ? [
-		box(at - m.width / 2, plot.top - pad - m.height, 0),
-		box(at + pad, plot.top, pad, "left"),
-		box(at - pad - m.width, plot.top, pad, "right")
-	] : [box(right(plot) - m.width, at - pad - m.height, 0, "right"), box(right(plot) - m.width, at + pad, pad, "right")];
-	return {
-		marks,
-		specs: [{
-			id: "value-line",
-			text: vl.label,
-			key: "value-line",
-			role: "value-line-label",
-			color,
-			candidates
-		}]
-	};
-}
 /**
 * Series names and each series' own CAGR, level with its segment: beside the last column, or names over the first bar.
 * Sized before docking, so the guide that holds them knows their extent.
@@ -15159,7 +15475,7 @@ function dataTable(D, fs, room) {
 			specs: []
 		};
 		const { plot, b } = L;
-		const marks = [line({
+		const marks = [line$1({
 			x: plot.left - namesGuide.size(plot),
 			y: slot.top
 		}, {
@@ -15355,7 +15671,7 @@ function columnData(state) {
 }
 // src/core/components/column/scene.ts
 /** The chart laid out: its scene, and the geometry connectors attach to. */
-function columnLayout(state) {
+function columnLayout(state, extras = []) {
 	const D = columnData(state);
 	const { cols, bar } = D;
 	const O = orient(bar);
@@ -15365,6 +15681,7 @@ function columnLayout(state) {
 	const gap = em(fs, SPACE.gap);
 	const [W, H] = [state.widthPt, state.heightPt];
 	const frame = rectAt(0, 0, W, H);
+	const layers = planLayers(cols.map((c) => c.label), bar, frame, fs, [...annotations(state, true), ...extras]);
 	const sideMax = W * (1 - SPACE.plotShare) / 2;
 	const n = Math.max(1, cols.length);
 	const g = state.gapWidth == null ? null : Math.max(0, state.gapWidth) / 100;
@@ -15411,13 +15728,14 @@ function columnLayout(state) {
 		dir: sg.value < 0 ? -1 : 1,
 		ext: O.extent(measure(segText(sg), { size })) + pad
 	}));
-	const onSec = (si) => D.is100 || D.series[si].axis === "secondary" && state.secondaryAxis !== false;
-	const lineVals = (sec) => D.lines.filter((si) => onSec(si) === sec).flatMap((si) => D.cats.flatMap((c) => c.values[si] == null ? [] : [c.values[si]]));
+	const traces = prepareSeries(state, D.cats, D.lines, D.is100);
+	const { onSec } = traces;
+	const primary = [...traces.primary, ...layers.primary];
 	const hasBars = D.barIdx.length > 0;
 	const netVals = D.nets.flatMap((si) => D.cats.flatMap((c) => c.values[si] == null ? [] : [c.values[si]]));
 	const priVals = [
 		...hasBars ? cols.flatMap((c) => [c.lo, c.hi]) : [],
-		...lineVals(false),
+		...primary,
 		...netVals
 	];
 	const arrows = columnArrows(D, fs, bar, inner);
@@ -15454,15 +15772,16 @@ function columnLayout(state) {
 	const hundred = D.is100 && !bar && state.hundredMarker !== false && cols.length ? measure("100%", style) : null;
 	const lo = priVals.length ? Math.min(...priVals) : 0;
 	const hi = Math.max(lo + EPS, state.axisMax ?? lo, ...priVals);
-	const isLog = !!state.logScale && !D.is100 && (D.clustered || D.order.length < 2) && cols.every((c) => c.segs.every((sg) => sg.value > 0)) && lineVals(false).every((v) => v > 0) && hi > 0;
-	const logLo = Math.min(hi, ...cols.flatMap((c) => c.segs.map((sg) => sg.hi)), ...lineVals(false));
+	const isLog = !!state.logScale && !D.is100 && (D.clustered || D.order.length < 2) && cols.every((c) => c.segs.every((sg) => sg.value > 0)) && primary.every((v) => v > 0) && hi > 0;
+	const logLo = Math.min(hi, ...cols.flatMap((c) => c.segs.map((sg) => sg.hi)), ...primary);
 	const cut = state.valueBreak;
 	const cutOk = !isLog && !D.is100 && !!cut && cut.to > cut.from && cut.from >= Math.max(0, lo) && cut.to < hi;
-	const showAxis = state.valueAxis ?? (!hasBars || lineVals(true).length > 0);
+	const v2 = [...traces.secondary, ...layers.secondary];
+	const showAxis = state.valueAxis ?? (!hasBars || v2.length > 0);
 	const ticked = showAxis || !!state.gridlines;
 	const unit2 = {
 		...state.secondaryUnit,
-		decimals: state.secondaryUnit?.decimals ?? dataDecimals(lineVals(true))
+		decimals: state.secondaryUnit?.decimals ?? dataDecimals(v2)
 	};
 	const tickText = (v, d) => D.is100 ? fmtVal(v * 100, "", "%", Math.max(0, d.decimals - 2)) : fmtVal(v, state.unitPrefix ?? "", state.unitSuffix ?? "", d.decimals);
 	const tickText2 = (v, d) => fmtVal(v, unit2.prefix ?? "", unit2.suffix ?? "", d.decimals);
@@ -15489,7 +15808,6 @@ function columnLayout(state) {
 		decimals: 0,
 		t: (v) => v
 	};
-	const v2 = lineVals(true);
 	const hi2 = Math.max(state.secondaryAxisMax ?? -1e400, ...v2);
 	const domain2 = (len) => v2.length ? fitTicks((k) => linear(Math.min(...v2), hi2, k, {
 		zero: true,
@@ -15600,7 +15918,11 @@ function columnLayout(state) {
 	const legendPos = legendOf(state).at;
 	const visual = !bar && !D.clustered ? [...D.order].reverse() : D.order;
 	const unnamed = spanned(D.series, state.errorBars ?? []);
-	const items = [...visual, ...D.lines.filter((si) => !unnamed.has(si))].map((si) => ({
+	const items = [
+		...visual,
+		...D.lines.filter((si) => !unnamed.has(si)),
+		...D.nets
+	].map((si) => ({
 		text: D.series[si].name,
 		color: D.series[si].color,
 		swatch: "square"
@@ -15626,7 +15948,7 @@ function columnLayout(state) {
 		layer: 1,
 		size: () => Math.max(hundredW, sn.size())
 	};
-	const guides = [
+	const builtins = [
 		categories.guide,
 		...showAxis ? [valueAxis.guide] : [],
 		...hasSec ? [secondAxis.guide] : [],
@@ -15638,12 +15960,12 @@ function columnLayout(state) {
 			size: () => gap + key.width
 		} : {
 			side: legendPos === "bottom" ? "bottom" : "top",
-			layer: 1,
+			layer: legendPos === "bottom" && D.tables.length ? 2 : 1,
 			size: (p) => keyOnTop ? key.height + gap + overTop(p) : legendPos === "bottom" ? key.height + gap : 0
 		}
 	];
-	const legendGuide = guides.at(-1);
-	guides.push(...table.guides);
+	const legendGuide = builtins.at(-1);
+	const guides = overlayGuides([layers], [...builtins, ...table.guides]);
 	const { plot, slots } = dock(frame, guides, pad);
 	const { s, s2, size: clusterFs, k, base, t, tops, arrowsFit } = fitOf(plot);
 	const b = bandsFor(plot);
@@ -15656,7 +15978,7 @@ function columnLayout(state) {
 	const dropped = [];
 	const [u0, u1] = bar ? [plot.top, bottom(plot)] : [plot.left, right(plot)];
 	if (state.gridlines && !D.is100) for (const v of s.ticks.filter((v) => v !== 0)) marks.push({
-		...line(O.pt(u0, s.map(v)), O.pt(u1, s.map(v)), "gridline", {
+		...line$1(O.pt(u0, s.map(v)), O.pt(u1, s.map(v)), "gridline", {
 			color: COLORS.grid,
 			weight: STROKE.grid
 		}),
@@ -15671,19 +15993,15 @@ function columnLayout(state) {
 		fill: fillOf(sg)
 	})));
 	const [p0, p1] = bar ? [plot.left, right(plot)] : [bottom(plot), plot.top];
-	const scaleOf = (si) => onSec(si) && s2 ? s2 : s;
-	const point = (si, ci) => {
-		const v = D.cats[ci].values[si];
-		return v == null ? null : O.pt(b.centre(ci), scaleOf(si).map(v));
-	};
-	const linePts = new Map(D.lines.map((si) => {
-		const pts = cols.map((_c, ci) => point(si, ci));
-		return [si, state.interpolate ? bridgeGaps(pts) : pts];
-	}));
-	const lineMarks = D.lines.flatMap((si) => seriesMarks(D.series[si], si, linePts.get(si), true));
 	const foot = s.t(0);
 	const native = (t) => t - foot;
-	const plotted = (v) => s.t(v) - foot;
+	const trace = traces.layout({
+		primary: s,
+		secondary: s2,
+		project: (ci, p) => O.pt(b.centre(ci), p),
+		nativeValue: (v) => s.t(v) - foot
+	});
+	const { points: linePts, marks: lineMarks } = trace;
 	if (hasBars || !bar) marks.push({
 		kind: "native",
 		role: "bars",
@@ -15707,25 +16025,7 @@ function columnLayout(state) {
 				reverseCategories: bar,
 				interpolate: state.interpolate,
 				...bar ? {} : {
-					lines: D.lines.map((si) => {
-						const sr = D.series[si];
-						const sec = onSec(si) && !!s2;
-						const values = D.cats.map((c) => c.values[si] == null ? null : sec ? c.values[si] : plotted(c.values[si]));
-						const look = {
-							marker: nativeMarker(sr),
-							markerSize: OFFICE.lineMarkerSize,
-							dash: sr.lineStyle === "dash",
-							smooth: sr.smooth
-						};
-						return {
-							name: sr.name,
-							values,
-							color: sr.color,
-							secondary: sec,
-							weight: sr.lineStyle === "none" ? 0 : STROKE.series,
-							...look
-						};
-					}),
+					lines: trace.native,
 					...s2 ? { secondary: [s2.invertT(p0), s2.invertT(p1)] } : {}
 				}
 			}
@@ -15740,8 +16040,8 @@ function columnLayout(state) {
 	})), fs, O.pt));
 	const breaks = (state.categoryBreaks ?? []).map((l) => cols.findIndex((c) => c.label === l)).filter((i) => i > 0);
 	marks.push(...categoryBreakMarks(breaks.map((i) => b.start(i) - (b.step - b.width) / 2), s.map(0), fs, O.pt, bar));
+	marks.push(...trace.intervals);
 	if (bar) marks.push(...lineMarks);
-	marks.push(...errorBarMarks(D.series, state.errorBars ?? [], point, cols.length, bar));
 	const half = (b.step - b.width) / 2;
 	for (const si of D.nets) {
 		const sr = D.series[si];
@@ -15762,16 +16062,16 @@ function columnLayout(state) {
 		});
 		levels.forEach((l, ci) => {
 			if (!l) return;
-			marks.push(line(O.pt(l.a0, l.p), O.pt(l.a1, l.p), "net", stroke, `net${si}`));
+			marks.push(line$1(O.pt(l.a0, l.p), O.pt(l.a1, l.p), "net", stroke, `net${si}`));
 			const nx = levels[ci + 1];
-			if (nx && join !== "none") marks.push(line(O.pt(l.a1, l.p), O.pt(nx.a0, nx.p), "net", stroke, `net${si}`));
+			if (nx && join !== "none") marks.push(line$1(O.pt(l.a1, l.p), O.pt(nx.a0, nx.p), "net", stroke, `net${si}`));
 		});
 	}
 	if (state.showConnectors && !D.clustered) cols.slice(1).forEach((c, k0) => {
 		for (const sg of c.segs) {
 			const prev = cols[k0].segs.find((x) => x.si === sg.si && Math.sign(x.value) === Math.sign(sg.value));
 			const edge = (x) => s.map(x.value < 0 ? x.lo : x.hi);
-			if (prev) marks.push(line(O.pt(b.start(k0) + b.width, edge(prev)), O.pt(b.start(k0 + 1), edge(sg)), "connector", {
+			if (prev) marks.push(line$1(O.pt(b.start(k0) + b.width, edge(prev)), O.pt(b.start(k0 + 1), edge(sg)), "connector", {
 				color: COLORS.muted,
 				weight: STROKE.leader,
 				dash: "dash"
@@ -15796,7 +16096,7 @@ function columnLayout(state) {
 	}, hundredAt, "hundred"));
 	const zero = s.map(Math.min(Math.max(0, s.min), s.max));
 	marks.push({
-		...line(O.pt(u0, zero), O.pt(u1, zero), "baseline"),
+		...line$1(O.pt(u0, zero), O.pt(u1, zero), "baseline"),
 		obstacle: "hard"
 	});
 	if (showAxis) marks.push(...valueAxis.marks(plot));
@@ -15875,11 +16175,27 @@ function columnLayout(state) {
 			}] : [c];
 		})
 	})));
-	const vline = valueLine(L);
+	const extra = layers.layout({
+		plot,
+		primary: s,
+		secondary: s2,
+		centre: b.centre,
+		anchor(category, series) {
+			const ci = cols.findIndex((c) => c.label === category);
+			const col = cols[ci];
+			if (!col) return;
+			if (series === void 0) return col.segs.length ? O.pt(b.centre(ci), s.map(col.hi)) : void 0;
+			const si = index(series);
+			const seg = col.segs.find((sg) => sg.si === si);
+			if (!seg) return trace.anchor(si, ci);
+			const [u, v] = segSpan(b, seg);
+			return O.pt((u + v) / 2, s.map(seg.value < 0 ? seg.lo : seg.hi));
+		}
+	}, slots);
 	const rows = table.draw(L, slots[guides.indexOf(table.guides[0])]);
-	marks.push(...vline.marks, ...rows.marks);
+	marks.push(...extra.marks, ...rows.marks);
 	const snSlot = (hasSec ? secondAxis.guide : end && showAxis ? valueAxis.guide : null) ? slots[guides.indexOf(snGuide)] : void 0;
-	specs.push(...vline.specs, ...rows.specs, ...nameSpecs(L, sn, hundred ? hundred.height : 0, snSlot));
+	specs.push(...extra.labels, ...rows.specs, ...nameSpecs(L, sn, hundred ? hundred.height : 0, snSlot));
 	const placement = place(specs, marks, frame, fs);
 	const isPill = (p) => arrowed.pills.has(p.spec.id);
 	return {
@@ -15890,7 +16206,11 @@ function columnLayout(state) {
 				placed: placement.placed.filter((p) => !isPill(p)),
 				dropped: []
 			})], placement),
-			dropped: [...dropped, ...placement.dropped]
+			dropped: [
+				...dropped,
+				...extra.dropped,
+				...placement.dropped
+			]
 		},
 		L,
 		linePts
@@ -15898,7 +16218,7 @@ function columnLayout(state) {
 }
 // src/core/components/column/index.ts
 /** A line or area chart is drawn by the line scene; every other member of the family by the column scene. */
-var familyScene = (state) => isLineChart(state) ? lineScene(state) : columnLayout(state).scene;
+var familyScene = (state, overlays = []) => isLineChart(state) ? lineScene(state, overlays) : columnLayout(state, overlays).scene;
 /** Points per value unit on the primary axis; null when the axis is not linear (100%, log or cut) or has no bars. */
 function valueScaleOf(state) {
 	if (isLineChart(state)) return null;
@@ -16045,6 +16365,9 @@ var WaterfallCagr = strictObject({
 	years: number().positive().optional()
 });
 var WaterfallState = strictObject({
+	orientation: _enum(["column", "bar"]).optional(),
+	/** Place the first horizontal bar at the bottom, preserving the running total order. */
+	reverseRows: boolean().optional(),
 	/** Per-label edits; a column's own value label has no series. */
 	labels: array(LabelOverride).optional(),
 	/** A value line: a dashed rule across the plot at a value. */
@@ -16385,8 +16708,8 @@ function routes(cols, levels, y, block, shaftMeets = (_k, _y0, _y1) => false, ho
 	});
 }
 /** The layout, routing the level arrows again until their routes hold on the page they lay out. */
-function layout(state) {
-	let L = fit(state, null);
+function layout$1(state, overlays = []) {
+	let L = fit(state, null, overlays);
 	for (let round = 0; round < 32; round++) {
 		const { cols, bands, s, rooms } = L;
 		const labels = cols.flatMap((c, m) => {
@@ -16422,7 +16745,7 @@ function layout(state) {
 		};
 		const next = routes(cols, L.arrows.levels, (v) => s.map(v), (m) => [s.map(cols[m].hi) - rooms[m].above, s.map(cols[m].lo) + rooms[m].below], shaftMeets, holdsPill);
 		if (next.every((k, n) => k === L.routed[n])) break;
-		L = fit(state, next);
+		L = fit(state, next, overlays);
 	}
 	return L;
 }
@@ -16430,7 +16753,7 @@ function layout(state) {
 * The plot, the column bands and the value scale, shared by the scene and the connector points. Guides dock around
 * the plot; the scale is the steepest one that keeps every column, its outside labels and the arrows above it inside.
 */
-function fit(state, given) {
+function fit(state, given, overlays) {
 	const fs = fontSizeOf(state);
 	const style = { size: fs };
 	const pad = em(fs, SPACE.pad);
@@ -16472,7 +16795,7 @@ function fit(state, given) {
 	const items = showsLegend(state) ? legendItems(state, cols) : [];
 	const key = legend(items, fs, state.widthPt * (1 - SPACE.plotShare));
 	const seriesW = state.seriesLabels ? Math.max(0, ...state.series.map((s) => lineWidth(s.name, style))) + pad : 0;
-	const { plot, slots } = dock(frame, [
+	const { plot, slots } = dock(frame, overlayGuides(overlays, [
 		categories.guide,
 		{
 			side: "left",
@@ -16487,7 +16810,7 @@ function fit(state, given) {
 			layer: 1,
 			size: () => items.length ? pad + key.width : 0
 		}
-	], em(fs, SPACE.gap));
+	]), em(fs, SPACE.gap));
 	const bands = bandsFor(plot);
 	const endText = (c) => measure(fmt(c.net), style);
 	const loneText = (c) => measure(fmt(c.pieces[0].value), style);
@@ -16656,7 +16979,7 @@ function chartMarks(state, L) {
 		y
 	})));
 	const y0 = s.map(0);
-	marks.push(line({
+	marks.push(line$1({
 		x: plot.left,
 		y: y0
 	}, {
@@ -16671,7 +16994,7 @@ function chartMarks(state, L) {
 	cols.forEach((c, i) => {
 		if (i === 0 || c.restart) return;
 		const y = s.map(cols[i - 1].end);
-		marks.push(line({
+		marks.push(line$1({
 			x: bands.start(i - 1) + bands.width,
 			y
 		}, {
@@ -16689,7 +17012,7 @@ function chartMarks(state, L) {
 		const color = L.line.color ?? COLORS.ink;
 		const sw = em(fs, SPACE.swatch);
 		marks.push({
-			...line({
+			...line$1({
 				x: plot.left,
 				y
 			}, {
@@ -16730,7 +17053,7 @@ function arrowMarks(L) {
 		const x = L.shafts[n];
 		const key = `a${a.n}`;
 		const [ya, yb] = [s.map(a.a), s.map(a.b)];
-		for (const [i, y] of [[a.i, ya], [a.j, yb]]) marks.push(line({
+		for (const [i, y] of [[a.i, ya], [a.j, yb]]) marks.push(line$1({
 			x: k >= i ? bands.start(i) + bands.width : bands.start(i),
 			y
 		}, {
@@ -16886,9 +17209,233 @@ function labelSpecs(state, L) {
 	}
 	return specs;
 }
+/** Both horizontal directions share the vertical waterfall's running totals and native series. */
+function horizontalLayout(state, overlays = []) {
+	const cols = solve(state), fs = fontSizeOf(state), pad = em(fs, SPACE.pad), fmt = formatter(state);
+	const frame = rectAt(0, 0, state.widthPt, state.heightPt);
+	const names = Math.min(frame.width * (1 - SPACE.plotShare), Math.max(...cols.map((c) => measure(c.label, { size: fs }).width)) + 2 * pad);
+	const values = Math.max(...cols.map((c) => measure(fmt(c.net), { size: fs }).width)) + 2 * pad;
+	const diff = arrowsOf(state, cols, fs);
+	const arrows = [...diff.levels, ...diff.totals];
+	const tracks = arrows.map((a) => a.m.width + 2 * pad);
+	const key = legend(showsLegend(state) ? legendItems(state, cols) : [], fs, frame.width, true);
+	const { plot, slots } = dock(frame, overlayGuides(overlays, [
+		{
+			side: "left",
+			size: () => names
+		},
+		{
+			side: "right",
+			size: () => values + tracks.reduce((a, b) => a + b, 0)
+		},
+		{
+			side: "top",
+			size: () => state.valueLine ? fs * 2 : 0
+		},
+		{
+			side: "bottom",
+			size: () => key.height
+		}
+	]), pad);
+	const lo = Math.min(0, ...cols.map((c) => c.lo)), hi = Math.max(0, ...cols.map((c) => c.hi));
+	const max = hi === lo ? 1 : hi;
+	const x = scale(linear(lo, max, 2, {
+		min: lo,
+		max
+	}), plot.left, right(plot)).map;
+	const bands = band(cols.length, plot.top, bottom(plot));
+	const row = (i) => state.reverseRows ? cols.length - 1 - i : i;
+	const y = (i) => bands.centre(row(i));
+	const box = (i, a, b) => rectAt(x(a), bands.start(row(i)), x(b) - x(a), bands.width);
+	return {
+		cols,
+		fs,
+		pad,
+		fmt,
+		frame,
+		plot,
+		slots,
+		lo,
+		hi: max,
+		x,
+		bands,
+		y,
+		box,
+		arrows,
+		values,
+		tracks,
+		key
+	};
+}
+function horizontalScene(state, overlays) {
+	const { cols, fs, pad, fmt, frame, plot, slots, lo, hi, x, bands, y, box, arrows, values, tracks, key } = horizontalLayout(state, overlays);
+	const drawn = [], specs = [];
+	const marks = [{
+		kind: "native",
+		role: "bars",
+		plot,
+		drawn,
+		chart: {
+			type: "bars",
+			categories: cols.map((c) => c.label),
+			series: nativeSeries(state, cols, (v) => v),
+			options: {
+				type: "BarStacked",
+				reverseCategories: !state.reverseRows,
+				min: lo,
+				max: hi,
+				gapWidth: SPACE.bandGap / (1 - SPACE.bandGap) * 100
+			}
+		}
+	}];
+	const connector = {
+		color: COLORS.ink,
+		weight: STROKE.grid,
+		dash: "dash"
+	};
+	marks.push(line$1({
+		x: x(0),
+		y: plot.top
+	}, {
+		x: x(0),
+		y: bottom(plot)
+	}, "baseline"));
+	const add = (id, text, candidates, role, color = COLORS.ink) => specs.push({
+		id,
+		key: id,
+		text,
+		role,
+		color,
+		candidates
+	});
+	cols.forEach((c, i) => {
+		const name = labelShapes(c.label, { size: fs }).map((m) => beside(box(i, lo, lo), m, "left", fs));
+		add("cat" + i, c.label, name, "category");
+		if (i && !c.restart) {
+			const u = x(cols[i - 1].end), d = state.reverseRows ? -1 : 1;
+			marks.push(line$1({
+				x: u,
+				y: y(i - 1) + d * bands.width / 2
+			}, {
+				x: u,
+				y: y(i) - d * bands.width / 2
+			}, "connector", connector));
+		}
+		for (const p of drawnPieces(c)) {
+			if (p.hi === p.lo) continue;
+			const r = box(i, p.lo, p.hi), fill = colorOf(state, p, !onBase(c)), id = pieceKey(i, p);
+			drawn.push({
+				kind: "rect",
+				role: "bar",
+				rect: r,
+				fill,
+				key: id
+			});
+			if (!onBase(c)) {
+				const text = fmt(p.value), m = measure(text, { size: fs });
+				const inside = m.width + 2 * pad <= r.width && m.height <= r.height ? [{
+					...centred(centre(r), m),
+					color: isDark(fill) ? COLORS.onDark : COLORS.ink
+				}] : [];
+				add(id, text, [
+					...inside,
+					beside(r, m, "right", fs, pad),
+					beside(r, m, "left", fs, 2 * pad)
+				], "value");
+			}
+		}
+		if (endLabelled(state, c) || !c.pieces.length) {
+			const text = fmt(c.net), m = measure(text, { size: fs }), r = box(i, c.lo, c.hi);
+			add(columnKey(i), text, [beside(r, m, "right", fs), beside(r, m, "left", fs, pad)], "total");
+		}
+	});
+	const rule = state.valueLine;
+	if (rule && rule.value >= lo && rule.value <= hi) {
+		const at = x(rule.value), color = rule.color ?? COLORS.ink;
+		marks.push({
+			...line$1({
+				x: at,
+				y: plot.top
+			}, {
+				x: at,
+				y: bottom(plot)
+			}, "value-line", {
+				...connector,
+				color,
+				weight: STROKE.axis
+			}),
+			breaks: true
+		});
+		if (rule.label) add("vl", rule.label, [centred({
+			x: at,
+			y: plot.top - fs
+		}, measure(rule.label, { size: fs }))], "value-line-label", color);
+	}
+	let cursor = right(plot) + values;
+	arrows.forEach((a, i) => {
+		const u = cursor + tracks[i] / 2;
+		cursor += tracks[i];
+		const from = {
+			x: u,
+			y: y(a.i)
+		}, to = {
+			x: u,
+			y: y(a.j)
+		};
+		marks.push({
+			...line$1({
+				x: x(a.a),
+				y: from.y
+			}, from, "extension", connector),
+			breaks: true
+		}, {
+			...line$1({
+				x: x(a.b),
+				y: to.y
+			}, to, "extension", connector),
+			breaks: true
+		}, {
+			...line$1(from, to, "arrow", {
+				color: COLORS.ink,
+				weight: STROKE.axis,
+				arrow: true
+			}),
+			breaks: true
+		});
+		add("delta" + i, a.text, [centred({
+			x: u,
+			y: (from.y + to.y) / 2
+		}, a.m)], "difference");
+	});
+	if (key.height) marks.push(...key.marks({
+		x: frame.left + pad,
+		y: slots.at(-1).top
+	}));
+	applyOverlays(overlays, slots, {
+		plot,
+		frame,
+		fontSize: fs,
+		anchor(category, series) {
+			const i = cols.findIndex((c) => c.label === category);
+			if (i >= 0 && series === void 0) return {
+				x: x(cols[i].end),
+				y: y(i)
+			};
+		}
+	}, marks, specs);
+	const placed = place(specs, marks, frame, fs);
+	marks.push(...labelMarks(placed));
+	return {
+		width: frame.width,
+		height: frame.height,
+		marks: breakUnder(marks, placed),
+		dropped: placed.dropped
+	};
+}
 /** A stacked waterfall as a scene: native stacked columns with a hidden base, connectors, arrows, placed labels. */
-function waterfallScene(state) {
-	const L = layout(state);
+function waterfallScene(state, overlays = []) {
+	if (state.orientation === "bar") return horizontalScene(state, overlays);
+	const L = layout$1(state, overlays);
 	const marks = chartMarks(state, L);
 	const arrows = arrowMarks(L);
 	marks.push(...arrows.marks);
@@ -16902,7 +17449,22 @@ function waterfallScene(state) {
 		marks.push(...entries.marks);
 		dropped.push(...entries.dropped);
 	}
-	const placement = place([...labelSpecs(state, L), ...arrows.specs], marks, L.frame, L.fs);
+	const specs = [...labelSpecs(state, L), ...arrows.specs];
+	applyOverlays(overlays, L.slots, {
+		plot: L.plot,
+		frame: L.frame,
+		fontSize: L.fs,
+		anchor(category, series) {
+			const i = L.cols.findIndex((c) => c.label === category);
+			const c = L.cols[i];
+			if (!c || series !== void 0) return;
+			return {
+				x: L.bands.centre(i),
+				y: L.s.map(c.end)
+			};
+		}
+	}, marks, specs);
+	const placement = place(specs, marks, L.frame, L.fs);
 	const isPill = (p) => arrows.pills.has(p.spec.id);
 	const all = [...withPills(marks, placement.placed.filter(isPill), arrows.pills), ...labelMarks({
 		placed: placement.placed.filter((p) => !isPill(p)),
@@ -16920,7 +17482,19 @@ function renderWaterfall(slide, state) {
 }
 /** Where a universal connector can attach: the top and bottom corners of each column. */
 function waterfallPoints(state) {
-	const L = layout(state);
+	if (state.orientation === "bar") {
+		const { cols, box } = horizontalLayout(state);
+		return cols.flatMap((c, i) => {
+			const r = box(i, c.lo, c.hi);
+			return ["top", "bottom"].flatMap((edge, k) => ["a", "b"].map((end, j) => ({
+				id: c.label + "|" + edge + "|" + end,
+				label: c.label + " · " + (k ? "left" : "right") + " " + (j ? "bottom" : "top"),
+				x: k ? r.left : right(r),
+				y: j ? bottom(r) : r.top
+			})));
+		});
+	}
+	const L = layout$1(state);
 	return L.cols.flatMap((c, i) => {
 		const box = boxOf(L, i, c.lo, c.hi);
 		const pair = (id, y) => [{
@@ -17740,7 +18314,7 @@ function logoWallScene(state) {
 				texts.push(b.text);
 			}
 			const y = g.tops[i] + g.bs[i];
-			if (i < state.groups.length - 1) marks.push(line({
+			if (i < state.groups.length - 1) marks.push(line$1({
 				x: g.gridLeft,
 				y
 			}, {
@@ -18279,7 +18853,7 @@ function processFlowScene(state) {
 		}
 		const x0 = f.left + (f.titleW > 0 ? f.titleW + f.gap : 0);
 		const boxedRow = (i) => rowBoxes(state, i).some((c) => (c.format?.fill ?? "none") !== "none");
-		if (ri > 0 && !f.air[ri] && !(boxedRow(ri) && boxedRow(ri - 1))) marks.push(line({
+		if (ri > 0 && !f.air[ri] && !(boxedRow(ri) && boxedRow(ri - 1))) marks.push(line$1({
 			x: x0,
 			y: top
 		}, {
@@ -19463,7 +20037,7 @@ function tableScene(state) {
 	});
 	if (g.header === "rule") {
 		const y = g.headTop + g.headerH;
-		marks.push(line({
+		marks.push(line$1({
 			x: 0,
 			y
 		}, {
@@ -19594,7 +20168,7 @@ function tableScene(state) {
 			color: COLORS.hairline,
 			weight: STROKE.grid
 		};
-		if (stroke) marks.push(line({
+		if (stroke) marks.push(line$1({
 			x: ruleX,
 			y
 		}, {
@@ -19740,12 +20314,15 @@ function tornadoScene(state) {
 	const axisOf = (s, texts, role) => categoryAxis({
 		side: s,
 		texts,
-		slots: (p) => rows.map((_r, i) => band(rows.length, p.top, bottom(p)).slot(i)),
 		fontSize: fs,
 		maxWidth: side,
 		role,
 		gap,
-		align: s === "right" ? "far" : "near"
+		align: s === "right" ? "far" : "near",
+		slots: (p) => {
+			const b = band(rows.length, p.top, bottom(p));
+			return rows.map((_r, i) => b.slot(i));
+		}
 	});
 	const names = axisOf("left", rows.map((r) => r.label), "row");
 	const swing = axisOf("right", rows.map((r) => fmt(r.l + r.r)), "swing");
@@ -19842,7 +20419,7 @@ function tornadoScene(state) {
 		}
 	});
 	if (tornado) specs.push(...names.specs(plot), ...swing.specs(plot));
-	for (const x of /* @__PURE__ */ new Set([xl, xr])) marks.push(line({
+	for (const x of /* @__PURE__ */ new Set([xl, xr])) marks.push(line$1({
 		x,
 		y: plot.top
 	}, {
@@ -20230,6 +20807,352 @@ function fitToText(shape) {
 	shape.height = height;
 	refreshGeometry(shape);
 }
+// src/core/analytics.ts
+/** Geometry shared by analytical charts. All sizes are in slide points. */
+var Size = strictObject({
+	widthPt: number().positive(),
+	heightPt: number().positive(),
+	fontSize: number().positive().optional(),
+	unitPrefix: string().optional(),
+	unitSuffix: string().optional(),
+	decimals: number().int().min(0).max(10).optional(),
+	colors: array(string()).min(1).optional()
+});
+var Row = strictObject({
+	label: string().trim().min(1),
+	values: array(number()).min(1),
+	color: string().optional()
+});
+var Matrix = Size.extend({
+	columns: array(string().min(1)).min(1),
+	rows: array(Row).min(1)
+});
+var Item = strictObject({
+	label: string().trim().min(1),
+	value: number().nonnegative(),
+	color: string().optional()
+});
+var HeatmapState = Matrix.extend({ domain: tuple([number(), number()]).optional() });
+var BumpState = Matrix.extend({ ascending: boolean().optional() });
+var SmallMultiplesState = Matrix.extend({
+	across: number().int().positive().optional(),
+	mark: _enum(["line", "bar"]).optional()
+});
+var BoxPlotState = Size.extend({ rows: array(Row).min(1) });
+var FunnelState = Size.extend({ items: array(Item).min(1) });
+var TreemapState = Size.extend({ items: array(Item).min(1) });
+function canvas(s) {
+	const { widthPt: w, heightPt: h } = s, fs = fontSizeOf(s), pad = em(fs, SPACE.pad);
+	const scene = {
+		width: w,
+		height: h,
+		marks: [],
+		dropped: []
+	};
+	const marks = scene.marks;
+	const colors = s.colors ?? PALETTES.emerald.series;
+	const color = (i) => colors[i % colors.length];
+	const fmt = (v) => fmtVal(v, s.unitPrefix, s.unitSuffix, s.decimals);
+	function label(value, box, role, fill = COLORS.ink, bold = false, align = "center", key) {
+		const m = fit$1(value, {
+			size: fs,
+			bold
+		}, box.width, 2, box.height);
+		if (!m) {
+			scene.dropped.push({
+				text: value,
+				box,
+				reason: "Label does not fit its cell"
+			});
+			return;
+		}
+		const a = align === "left" ? 0 : align === "right" ? 1 : .5;
+		marks.push(textMark(m, {
+			x: box.left + box.width * a,
+			y: centre(box).y
+		}, a, .5, {
+			color: fill,
+			bold,
+			align
+		}, role, key));
+	}
+	const block = (rect, fill, role, key) => marks.push({
+		kind: "rect",
+		rect,
+		fill,
+		role,
+		key,
+		stroke: {
+			color: COLORS.paper,
+			weight: STROKE.axis
+		}
+	});
+	const dot = (at, fill, key) => marks.push({
+		kind: "disc",
+		disc: {
+			...at,
+			r: fs * SPACE.pad
+		},
+		fill,
+		role: "point",
+		key
+	});
+	const gutter = (names) => Math.min(w / 3, Math.max(...names.map((n) => measure(n, { size: fs }).width)) + 2 * pad);
+	return {
+		scene,
+		marks,
+		w,
+		h,
+		fs,
+		pad,
+		color,
+		fmt,
+		label,
+		block,
+		dot,
+		gutter
+	};
+}
+var ink = (fill) => isDark(fill) ? COLORS.onDark : COLORS.ink;
+var extent = (rows) => {
+	let lo = 1e400, hi = -1e400;
+	for (const row of rows) for (const v of row.values) {
+		lo = Math.min(lo, v);
+		hi = Math.max(hi, v);
+	}
+	return [lo, hi];
+};
+function heatmapScene(s) {
+	const { scene, w, h, pad, fmt, label, block, gutter } = canvas(s);
+	const [lo, hi] = s.domain ?? extent(s.rows);
+	const colors = s.colors ?? [COLORS.shade, ...PALETTES.emerald.series.slice().reverse()];
+	const left = gutter(s.rows.map((r) => r.label)), cw = (w - left) / s.columns.length, rh = h / (s.rows.length + 1);
+	s.columns.forEach((v, i) => label(v, rectAt(left + i * cw, 0, cw, rh), "column", COLORS.ink, true));
+	s.rows.forEach((r, i) => {
+		const y = (i + 1) * rh;
+		label(r.label, rectAt(0, y, left - pad, rh), "row", COLORS.ink, false, "left");
+		r.values.forEach((v, j) => {
+			const t = hi === lo ? .5 : (v - lo) / (hi - lo);
+			const fill = colors[Math.max(0, Math.min(colors.length - 1, Math.floor(t * colors.length)))];
+			const box = rectAt(left + j * cw, y, cw, rh);
+			block(box, fill, "cell", r.label);
+			label(fmt(v), box, "value", ink(fill), false, "center", r.label);
+		});
+	});
+	return scene;
+}
+function bumpScene(s) {
+	const { scene, marks, w, h, pad, label, gutter, color, dot } = canvas(s);
+	const side = Math.max(gutter(s.rows.map((r) => r.label)), Math.min(w / 3, gutter(s.columns) / 2));
+	const step = (w - 2 * side) / (s.columns.length - 1), rh = h / (s.rows.length + 1);
+	const positions = s.rows.map(() => []);
+	s.columns.forEach((name, j) => {
+		const x = side + j * step;
+		const span = Math.min(step, 2 * side);
+		label(name, rectAt(x - span / 2, 0, span, rh), "period", COLORS.ink, true);
+		s.rows.map((r, i) => ({
+			v: r.values[j],
+			i
+		})).sort((a, b) => s.ascending ? a.v - b.v : b.v - a.v).forEach(({ i }, rank) => positions[i].push({
+			x,
+			y: (rank + 1.5) * rh
+		}));
+	});
+	positions.forEach((points, i) => {
+		const row = s.rows[i], fill = row.color ?? color(i);
+		marks.push({
+			kind: "path",
+			points,
+			role: "rank",
+			key: row.label,
+			stroke: {
+				color: fill,
+				weight: STROKE.series
+			}
+		});
+		const first = points[0], last = points.at(-1);
+		label(row.label, rectAt(0, first.y - rh / 2, side - 2 * pad, rh), "start", COLORS.ink, false, "right");
+		label(row.label, rectAt(w - side + 2 * pad, last.y - rh / 2, side - 2 * pad, rh), "end", COLORS.ink, false, "left");
+	});
+	positions.forEach((ps, i) => ps.forEach((p) => dot(p, s.rows[i].color ?? color(i), s.rows[i].label)));
+	return scene;
+}
+function boxStats(values) {
+	if (!values.length || values.some((x) => !Number.isFinite(x))) throw new Error("Expected finite observations");
+	const sorted = [...values].sort((a, b) => a - b);
+	const q = (p) => {
+		const t = (sorted.length - 1) * p, k = Math.floor(t);
+		return sorted[k] + (sorted[Math.ceil(t)] - sorted[k]) * (t - k);
+	};
+	const q1 = q(.25), median = q(.5), q3 = q(.75), fence = 1.5 * (q3 - q1);
+	const inside = sorted.filter((v) => v >= q1 - fence && v <= q3 + fence);
+	const low = inside[0], high = inside.at(-1);
+	return {
+		q1,
+		median,
+		q3,
+		low,
+		high,
+		outliers: sorted.filter((v) => v < low || v > high)
+	};
+}
+function boxPlotScene(s) {
+	const { scene, w, h, fs, marks, pad, fmt, label, color, block, gutter } = canvas(s);
+	const [lo, hi] = extent(s.rows), left = gutter(s.rows.map((r) => r.label));
+	const axis = fitTicks((k) => linear(lo, hi === lo ? hi + 1 : hi, k), w - left, (d) => Math.max(0, ...d.ticks.map((v) => measure(fmt(v), { size: fs }).width)), fs);
+	const margin = Math.min(w / 6, Math.max(0, ...axis.ticks.map((v) => measure(fmt(v), { size: fs }).width)) / 2 + pad);
+	const x = scale(axis, left + margin, w - margin).map, base = h - 2 * fs, rh = base / s.rows.length;
+	if (rh <= 0) throw new Error("Box plot needs more height");
+	for (const v of axis.ticks) {
+		marks.push(line$1({
+			x: x(v),
+			y: 0
+		}, {
+			x: x(v),
+			y: base
+		}, "grid", {
+			color: COLORS.grid,
+			weight: STROKE.grid
+		}));
+		label(fmt(v), rectAt(x(v) - margin, base, 2 * margin, h - base), "tick");
+	}
+	s.rows.forEach((row, i) => {
+		const y = rh * (i + .5), half = rh / 4, fill = row.color ?? color(i);
+		const { low, high, median, q1, q3, outliers } = boxStats(row.values);
+		label(row.label, rectAt(0, i * rh, left - pad, rh), "row", COLORS.ink, false, "left");
+		marks.push(line$1({
+			x: x(low),
+			y
+		}, {
+			x: x(high),
+			y
+		}, "whisker"));
+		for (const v of [low, high]) marks.push(line$1({
+			x: x(v),
+			y: y - half / 2
+		}, {
+			x: x(v),
+			y: y + half / 2
+		}, "cap"));
+		if (q3 > q1) block(rectAt(x(q1), y - half, x(q3) - x(q1), 2 * half), fill, "quartiles", row.label);
+		marks.push(line$1({
+			x: x(median),
+			y: y - half
+		}, {
+			x: x(median),
+			y: y + half
+		}, "median", {
+			color: q1 === q3 ? COLORS.ink : ink(fill),
+			weight: STROKE.series
+		}));
+		for (const v of outliers) marks.push({
+			kind: "disc",
+			role: "outlier",
+			disc: {
+				x: x(v),
+				y,
+				r: pad
+			},
+			fill: COLORS.ink
+		});
+	});
+	return scene;
+}
+function funnelScene(s) {
+	const { scene, w, h, label, fmt, block, pad, gutter, color } = canvas(s);
+	const peak = s.items.reduce((v, item) => Math.max(v, item.value), 0);
+	const left = gutter(s.items.map((r) => r.label)), end = gutter(s.items.map((r) => fmt(r.value)));
+	const rh = h / s.items.length;
+	s.items.forEach(({ label: name, value, color: fill }, i) => {
+		const width = (w - left - end) * value / peak, y = i * rh;
+		if (width > 0) block(rectAt(left + (w - left - end - width) / 2, y, width, rh), fill ?? color(i), "stage", name);
+		label(name, rectAt(0, y, left - pad, rh), "stage-label", COLORS.ink, false, "left");
+		label(fmt(value), rectAt(w - end + pad, y, end - pad, rh), "value", COLORS.ink, false, "right");
+	});
+	return scene;
+}
+function treemapScene(s) {
+	const { scene, w, h, label, fmt, block, color, pad } = canvas(s);
+	function tile(items, box) {
+		if (items.length === 1) {
+			const item = items[0], fill = item.color;
+			block(box, fill, "tile", item.label);
+			const gap = Math.min(pad, box.width / 2, box.height / 2);
+			label(item.label + "\n" + fmt(item.value), rectAt(box.left + gap, box.top + gap, box.width - 2 * gap, box.height - 2 * gap), "tile-label", ink(fill), true, "center", item.label);
+			return;
+		}
+		const total = items.reduce((sum, i) => sum + i.value, 0);
+		let k = 1, part = items[0].value;
+		while (k < items.length - 1 && Math.abs(total / 2 - part - items[k].value) < Math.abs(total / 2 - part)) part += items[k++].value;
+		const { width, height, left, top } = box;
+		const vertical = width >= height, cut = (vertical ? width : height) * part / total;
+		tile(items.slice(0, k), rectAt(left, top, vertical ? cut : width, vertical ? height : cut));
+		tile(items.slice(k), vertical ? rectAt(left + cut, top, width - cut, height) : rectAt(left, top + cut, width, height - cut));
+	}
+	tile(s.items.map((v, i) => ({
+		...v,
+		color: v.color ?? color(i)
+	})).filter((v) => v.value > 0).sort((a, b) => b.value - a.value), rectAt(0, 0, w, h));
+	return scene;
+}
+function smallMultiplesScene(s) {
+	const { scene, marks, w, h, fs, pad, label, fmt, color, dot, block } = canvas(s);
+	const [min, max] = extent(s.rows);
+	const lo = Math.min(0, min), hi = min === 0 && max === 0 ? 1 : Math.max(0, max);
+	const n = Math.min(s.rows.length, s.across ?? Math.ceil(Math.sqrt(s.rows.length)));
+	const pw = w / n, ph = h / Math.ceil(s.rows.length / n), head = lineHeight(fs) + 2 * pad;
+	if (ph <= 3 * head || pw <= 4 * fs) throw new Error("Small multiples need more space per panel");
+	const gutter = Math.min(pw / 3, Math.max(...[lo, hi].map((v) => measure(fmt(v), { size: fs }).width)) + 2 * pad);
+	s.rows.forEach((row, i) => {
+		const left = i % n * pw, top = Math.floor(i / n) * ph, fill = row.color ?? color(0);
+		const y = scale(linear(lo, hi, 2, {
+			min: lo,
+			max: hi
+		}), top + ph - head - fs / 2, top + head + fs / 2).map;
+		const cw = (pw - gutter - fs) / s.columns.length;
+		label(row.label, rectAt(left, top, pw, head), "panel-title", COLORS.ink, true);
+		for (const v of /* @__PURE__ */ new Set([
+			lo,
+			hi,
+			0
+		])) {
+			marks.push(line$1({
+				x: left + gutter,
+				y: y(v)
+			}, {
+				x: left + pw - fs,
+				y: y(v)
+			}, "grid", {
+				color: COLORS.hairline,
+				weight: STROKE.axis
+			}));
+			if (v !== 0 || v === lo || v === hi || Math.min(y(lo) - y(0), y(0) - y(hi)) >= head) label(fmt(v), rectAt(left, y(v) - head / 2, gutter - pad, head), "tick", COLORS.ink, false, "right");
+		}
+		const points = row.values.map((v, j) => {
+			const x = left + gutter + (j + .5) * cw;
+			label(s.columns[j], rectAt(x - cw / 2, top + ph - head, cw, head), "category");
+			if (s.mark === "bar" && v !== 0) block(rectAt(x - cw / 4, Math.min(y(v), y(0)), cw / 2, Math.abs(y(v) - y(0))), fill, "bar", row.label);
+			return {
+				x,
+				y: y(v)
+			};
+		});
+		if (s.mark !== "bar") {
+			if (points.length > 1) marks.push({
+				kind: "path",
+				role: "panel-line",
+				key: row.label,
+				points,
+				stroke: {
+					color: fill,
+					weight: STROKE.series
+				}
+			});
+			points.forEach((p) => dot(p, fill, row.label));
+		}
+	});
+	return scene;
+}
 // src/core/spec.ts
 /** A kind's spec: its state's fields, all optional, with the common ones. */
 var spec = (kind, state) => strictObject({
@@ -20267,6 +21190,21 @@ var ChartSpec = discriminatedUnion("kind", [
 	spec("agenda", filled(AgendaState, { chapters: 1 })),
 	spec("processFlow", filled(ProcessFlowState, { steps: 1 })),
 	spec("pie", filled(PieState, { slices: 1 })),
+	spec("heatmap", filled(HeatmapState, {
+		rows: 1,
+		columns: 1
+	})),
+	spec("bump", filled(BumpState, {
+		rows: 1,
+		columns: 2
+	})),
+	spec("smallMultiples", filled(SmallMultiplesState, {
+		rows: 1,
+		columns: 1
+	})),
+	spec("boxPlot", filled(BoxPlotState, { rows: 1 })),
+	spec("funnel", filled(FunnelState, { items: 1 })),
+	spec("treemap", filled(TreemapState, { items: 1 })),
 	spec("symbol", SymbolState.partial().required({ kind: true }))
 ]);
 /** Every chart kind, in the order of the union. */
@@ -20388,6 +21326,9 @@ function ganttToday({ rangeStart: start, rangeEnd: end, today }) {
 	const t = Date.parse(today);
 	return [t >= Date.parse(start) && t <= Date.parse(end) || `gantt today "${today}" is outside the range, so no today line is drawn.`];
 }
+function matrixChecks(st) {
+	return st.rows.map((r) => r.values.length === st.columns.length || "Expected one value per column in " + r.label);
+}
 /** Each kind's rules. */
 var CHECKS = {
 	stackedColumn(st) {
@@ -20397,6 +21338,12 @@ var CHECKS = {
 		const arrows = failed([...(st.cagrArrows ?? []).flatMap((a, i) => arrow(`cagrArrows[${i}]`, a)), ...(st.diffArrows ?? []).flatMap((a, i) => arrow(`diffArrows[${i}]`, a))]);
 		return [
 			...seriesColumns("stackedColumn", st.series, st.columns),
+			!st.dateAxis || (!st.categoryOrder || st.categoryOrder === "sheet") && !st.area && st.orientation !== "bar" && st.series.every((s) => s.type === "line") && labels.length >= 2 && labels.every((l, i) => Number.isFinite(parseDay(l)) && dayIso(parseDay(l)) === l && (!i || l > labels[i - 1])) || "dateAxis requires a vertical line chart with at least two strictly increasing YYYY-MM-DD dates.",
+			...(st.averageLines ?? []).flatMap((a) => [
+				!a.weightBy || st.columns.every((c) => (c.values[names.indexOf(a.weightBy)] ?? 0) >= 0) && st.columns.some((c) => (c.values[names.indexOf(a.weightBy)] ?? 0) > 0),
+				a.series ? names.includes(a.series) : st.series.some((s) => !s.type || s.type === "column"),
+				!a.weightBy || names.includes(a.weightBy)
+			].every(Boolean) ? [] : ["An average needs a known series (or column totals) and valid weights."]),
 			...breakOk("stackedColumn", st.valueBreak),
 			st.secondaryAxisMin === void 0 || st.secondaryAxisMax === void 0 || st.secondaryAxisMin < st.secondaryAxisMax || "stackedColumn secondaryAxisMin must be below secondaryAxisMax.",
 			...arrows,
@@ -20412,7 +21359,9 @@ var CHECKS = {
 		const steps = st.columns.flatMap((c) => c.kind === "step" ? [c] : []);
 		return [
 			...seriesColumns("waterfall", st.series, steps),
+			!st.reverseRows || st.orientation === "bar" || "reverseRows requires horizontal bars.",
 			...breakOk("waterfall", st.valueBreak),
+			st.orientation !== "bar" || !(st.cagrArrows?.length || st.valueBreak || st.categoryBreaks?.length || st.seriesLabels || st.labels?.length) || "Horizontal waterfalls support difference arrows and reference lines. Use vertical columns for CAGR, axis breaks and label overrides.",
 			...(st.arrows ?? []).flatMap((a, i) => ends(`waterfall arrows[${i}]`, a, labels)),
 			...(st.cagrArrows ?? []).flatMap((a, i) => ends(`waterfall cagrArrows[${i}]`, a, labels)),
 			...labelRefs("waterfall", st.labels, names, labels)
@@ -20424,6 +21373,7 @@ var CHECKS = {
 		const names = st.series.map((s) => s.name);
 		return [
 			...seriesColumns("mekko", st.series, st.columns),
+			st.axis === "unit" || !(st.axisMax || st.average) || "Mekko averages and axisMax require a unit axis.",
 			...(o?.series ?? []).flatMap((s) => ref("mekko other series", s, names)),
 			...(o?.columns ?? []).filter((c) => !Number.isInteger(c) || c < 0 || c >= n).map((c) => `mekko other column ${c} is not a column index (0 to ${n - 1}).`),
 			!o || Boolean(o.series?.length) || o.cutoff !== void 0 || "mekko other needs series to move or a cutoff."
@@ -20520,11 +21470,17 @@ var CHECKS = {
 			...ref("pie pulled slice", pulled, labels)
 		];
 	},
+	heatmap: (st) => [...matrixChecks(st), !st.domain || st.domain[0] < st.domain[1] || "Heatmap domain must increase."],
+	bump: matrixChecks,
+	smallMultiples: matrixChecks,
+	boxPlot: () => [],
+	treemap: (st) => [st.items.some((i) => i.value > 0) || "Treemap needs a positive value."],
+	funnel: (st) => [st.items.some((i) => i.value > 0) || "Funnel needs a positive value."],
 	symbol: () => []
 };
 /** Specs that render but probably not as meant. */
 var WARNINGS = {
-	stackedColumn: (st) => dupLabels("stackedColumn", st.columns),
+	stackedColumn: (st) => [...dupLabels("stackedColumn", st.columns), st.orientation !== "bar" || !st.series.some((s) => s.type === "table") || "Horizontal bars do not display table series."],
 	waterfall: (st) => dupLabels("waterfall", st.columns),
 	mekko: (st) => [st.axis === "unit" || st.columns.every((c) => c.width === void 0) || "mekko columns set width, which only axis \"unit\" uses: on the percent axis a column is as wide as the total of its values."],
 	gantt: ganttToday
@@ -20558,9 +21514,9 @@ function validateChartSpec(spec) {
 		warnings
 	};
 }
-// src/core/insert.ts
+// src/core/compile.ts
 /** Gives each series without a color the palette's colour for its position. */
-function paint(list, pal) {
+function paint$1(list, pal) {
 	const ramp = [.../* @__PURE__ */ new Set([
 		...pal.series,
 		...pal.stepSeries,
@@ -20576,12 +21532,16 @@ function paint(list, pal) {
 /** One group per distinct point group, in order of first appearance. */
 function groupsOf(points, pal) {
 	const names = [...new Set(points.map((pt) => pt.group))];
-	const ramp = pal ? null : DEFAULT_BUBBLE_MATRIX.groups.map((g) => g.color);
+	const ramp = pal ? null : [
+		"#1F5FD6",
+		"#8DB8F2",
+		"#D0D0D0"
+	];
 	const groups = names.map((name, i) => ({
 		name,
 		color: ramp ? ramp[i % ramp.length] : ""
 	}));
-	return pal ? paint(groups, pal) : groups;
+	return pal ? paint$1(groups, pal) : groups;
 }
 /** An empty annotation colour takes its series' colour (football field bars) or the default (error bar, value line). */
 function blankColors(merged) {
@@ -20595,101 +21555,133 @@ function blankColors(merged) {
 		color: void 0
 	};
 }
-var COMPONENTS = {
+var standard = {
+	widthPt: 864,
+	heightPt: 392
+};
+var DEFINITIONS = {
 	stackedColumn: {
-		component: stackedColumnComponent,
-		schema: StackedColumnState,
-		defaults: DEFAULT_STACKED_COLUMN,
+		scene: familyScene,
+		defaults: { ...standard },
 		finish: (merged, st, pal) => {
 			merged.cagrArrows = st.cagrArrows ?? [];
 			merged.diffArrows = st.diffArrows ?? [];
-			if (pal) merged.series = paint(merged.series, pal);
+			if (pal) merged.series = paint$1(merged.series, pal);
 			blankColors(merged);
 		}
 	},
 	waterfall: {
-		component: waterfallComponent,
-		schema: WaterfallState,
-		defaults: DEFAULT_WATERFALL,
+		scene: waterfallScene,
+		defaults: {
+			...standard,
+			totalColor: "#2563EB"
+		},
 		finish: (merged, st, pal) => {
 			merged.arrows = st.arrows ?? [];
 			if (pal && !st.totalColor) merged.totalColor = pal.total;
-			if (pal) merged.series = paint(merged.series, pal);
+			if (pal) merged.series = paint$1(merged.series, pal);
 		}
 	},
 	mekko: {
-		component: mekkoComponent,
-		schema: MekkoState,
-		defaults: DEFAULT_MEKKO,
+		scene: mekkoScene,
+		defaults: { ...standard },
 		finish: (merged, _st, pal) => {
-			if (pal) merged.series = paint(merged.series, pal);
+			if (pal) merged.series = paint$1(merged.series, pal);
 		}
 	},
 	gantt: {
-		component: ganttComponent,
-		schema: GanttState,
-		defaults: DEFAULT_GANTT
+		scene: ganttScene,
+		defaults: {
+			...standard,
+			accentColor: "#000000",
+			summaryColor: "#000000",
+			milestoneColor: "#000000"
+		}
 	},
 	tornado: {
-		component: tornadoComponent,
-		schema: TornadoState,
-		defaults: DEFAULT_TORNADO,
+		scene: tornadoScene,
+		defaults: {
+			...standard,
+			mode: "tornado",
+			leftSeries: {
+				name: "Downside (-10% driver)",
+				color: "#B91C1C"
+			},
+			rightSeries: {
+				name: "Upside (+10% driver)",
+				color: "#1E3A5F"
+			}
+		},
 		finish: (merged, _st, pal) => {
 			if (!pal) return;
-			const [left, right] = paint([merged.leftSeries, merged.rightSeries], pal);
+			const [left, right] = paint$1([merged.leftSeries, merged.rightSeries], pal);
 			merged.leftSeries = left;
 			merged.rightSeries = right;
 		}
 	},
 	bubble: {
-		component: bubbleMatrixComponent,
-		schema: BubbleMatrixState,
-		defaults: DEFAULT_BUBBLE_MATRIX,
+		scene: bubbleScene,
+		defaults: {
+			...standard,
+			xAxisTitle: "",
+			yAxisTitle: ""
+		},
 		finish: (merged, st, pal) => {
 			if (!st.groups) merged.groups = groupsOf(st.points, pal);
-			else if (pal) merged.groups = paint(merged.groups, pal);
+			else if (pal) merged.groups = paint$1(merged.groups, pal);
 		}
 	},
 	sankey: {
-		component: sankeyComponent,
-		schema: SankeyState,
-		defaults: DEFAULT_SANKEY,
+		scene: sankeyScene,
+		defaults: { ...standard },
 		finish: (merged, st, pal) => {
 			if (pal && !st.colors) merged.colors = [...pal.series, ...pal.stepSeries];
 		}
 	},
 	table: {
-		component: tableComponent,
-		schema: TableState,
-		defaults: DEFAULT_TABLE,
+		scene: tableScene,
+		defaults: { ...standard },
 		finish: (merged, st, pal) => {
 			if (pal && !st.accentColor) merged.accentColor = pal.series[0];
-			if (!merged.accentColor) merged.accentColor = DEFAULT_TABLE.accentColor;
-			if (!merged.barColor) merged.barColor = DEFAULT_TABLE.barColor;
+			if (!merged.accentColor) merged.accentColor = "#000000";
+			if (!merged.barColor) merged.barColor = "#D9D9D9";
 		}
 	},
 	logoWall: {
-		component: logoWallComponent,
-		schema: LogoWallState,
-		defaults: DEFAULT_LOGO_WALL,
+		scene: logoWallScene,
+		defaults: {
+			...standard,
+			layout: "columns",
+			accentColor: "#A61C1C"
+		},
 		finish: (merged, st, pal) => {
 			merged.highlight = st.highlight ?? [];
 			if (pal && !st.accentColor) merged.accentColor = pal.series[0];
 		}
 	},
 	agenda: {
-		component: agendaComponent,
-		schema: AgendaState,
-		defaults: DEFAULT_AGENDA,
+		scene: agendaScene,
+		defaults: {
+			...standard,
+			agendaId: "agenda",
+			highlightColor: "#A61C1C",
+			fillColor: "#E7E6E6"
+		},
 		finish: (merged, st, pal) => {
 			merged.current = st.current ?? null;
 			if (pal && !st.highlightColor) merged.highlightColor = pal.total;
 		}
 	},
 	processFlow: {
-		component: processFlowComponent,
-		schema: ProcessFlowState,
-		defaults: DEFAULT_PROCESS_FLOW,
+		scene: processFlowScene,
+		defaults: {
+			...standard,
+			numbered: true,
+			showRowTitles: true,
+			striping: "none",
+			stepColor: "#A61C1C",
+			groupColor: "#7F1D1D"
+		},
 		finish: (merged, st, pal) => {
 			merged.current = st.current ?? null;
 			merged.rows = st.rows ?? [];
@@ -20699,21 +21691,154 @@ var COMPONENTS = {
 		}
 	},
 	pie: {
-		component: pieComponent,
-		schema: PieState,
-		defaults: DEFAULT_PIE,
+		scene: pieScene,
+		defaults: {
+			widthPt: 416,
+			heightPt: 300,
+			holePct: 50,
+			order: "sheet-cw",
+			rotation: 0,
+			labelContent: "percent",
+			categories: "outside",
+			colors: [
+				"#1E3A5F",
+				"#2E6F9E",
+				"#7CB4D8",
+				"#CBD5E1",
+				"#64748B",
+				"#94A3B8"
+			]
+		},
 		finish: (merged, st, pal) => {
 			if (pal && !st.colors) merged.colors = [...pal.series, ...pal.stepSeries];
 		}
 	},
+	heatmap: {
+		scene: heatmapScene,
+		defaults: standard,
+		finish: (s, _, pal) => {
+			if (pal && !s.colors) s.colors = [...pal.series];
+		}
+	},
+	bump: {
+		scene: bumpScene,
+		defaults: standard,
+		finish: (s, _, pal) => {
+			if (pal && !s.colors) s.colors = [...pal.series];
+		}
+	},
+	smallMultiples: {
+		scene: smallMultiplesScene,
+		defaults: standard,
+		finish: (s, _, pal) => {
+			if (pal && !s.colors) s.colors = [...pal.series];
+		}
+	},
+	boxPlot: {
+		scene: boxPlotScene,
+		defaults: standard,
+		finish: (s, _, pal) => {
+			if (pal && !s.colors) s.colors = [...pal.series];
+		}
+	},
+	funnel: {
+		scene: funnelScene,
+		defaults: standard,
+		finish: (s, _, pal) => {
+			if (pal && !s.colors) s.colors = [...pal.series];
+		}
+	},
+	treemap: {
+		scene: treemapScene,
+		defaults: standard,
+		finish: (s, _, pal) => {
+			if (pal && !s.colors) s.colors = [...pal.series];
+		}
+	},
 	symbol: {
-		component: symbolComponent,
-		schema: SymbolState,
-		defaults: DEFAULT_HARVEY_BALL,
+		scene: symbolScene,
+		defaults: {
+			widthPt: 18,
+			heightPt: 18,
+			fill: .5,
+			mark: "check",
+			color: "#000000"
+		},
 		finish: (merged, st, pal) => {
 			if (pal && !st.color) merged.color = pal.total;
 		}
 	}
+};
+function resolveState(spec, options) {
+	const entry = DEFINITIONS[spec.kind];
+	const check = validateChartSpec(spec);
+	if (!check.ok) throw new Error(`Invalid ${spec.kind} chart spec:\n- ${check.errors.join("\n- ")}`);
+	const merged = {
+		...structuredClone(entry.defaults),
+		...spec.state
+	};
+	if (options.width !== void 0) merged.widthPt = options.width;
+	if (options.height !== void 0) merged.heightPt = options.height;
+	if (options.locale && !spec.state.locale) merged.locale = options.locale;
+	if (options.grouping !== void 0 && spec.state.grouping === void 0) merged.grouping = options.grouping;
+	for (const key of [
+		"widthPt",
+		"heightPt",
+		"fontSize"
+	]) {
+		const v = merged[key];
+		if (key === "fontSize" && spec.kind === "table" && v === "fit") continue;
+		if (v !== void 0 && (typeof v !== "number" || !Number.isFinite(v) || v <= 0)) throw new RangeError(`${key} must be finite and positive`);
+	}
+	if (typeof merged.locale === "string" && !isLocale(merged.locale)) throw new RangeError("Invalid locale");
+	const pal = options.palette ? PALETTES[options.palette] : null;
+	const state = merged;
+	entry.finish?.(state, spec.state, pal);
+	return state;
+}
+/** Resolve the same defaults and formatting as insertChart, without creating a slide. */
+function compile(spec, options = {}) {
+	if (spec.kind === "composition") {
+		const state = resolveState(spec.spec, options);
+		return withNumberStyle(state, () => familyScene(state, [...spec.layers, ...options.overlays ?? []]));
+	}
+	if (options.overlays?.length && spec.kind !== "waterfall" && spec.kind !== "stackedColumn") throw new Error("Overlays require a Cartesian or waterfall chart");
+	return layout(spec, options);
+}
+function layout(spec, options) {
+	const state = resolveState(spec, options);
+	return withNumberStyle(state, () => DEFINITIONS[spec.kind].scene(state, options.overlays));
+}
+// src/core/insert.ts
+function analyticComponent(kind) {
+	return {
+		type: "reducto." + kind,
+		fallback: (state) => chartFallback(state, (slide) => emit(compile({
+			kind,
+			state
+		}), slide))
+	};
+}
+var COMPONENTS = {
+	stackedColumn: stackedColumnComponent,
+	waterfall: waterfallComponent,
+	mekko: mekkoComponent,
+	gantt: ganttComponent,
+	tornado: tornadoComponent,
+	bubble: bubbleMatrixComponent,
+	sankey: sankeyComponent,
+	table: tableComponent,
+	logoWall: logoWallComponent,
+	agenda: agendaComponent,
+	processFlow: processFlowComponent,
+	pie: pieComponent,
+	heatmap: analyticComponent("heatmap"),
+	bump: analyticComponent("bump"),
+	smallMultiples: analyticComponent("smallMultiples"),
+	boxPlot: analyticComponent("boxPlot"),
+	funnel: analyticComponent("funnel"),
+	treemap: analyticComponent("treemap"),
+	symbol: symbolComponent
 };
 /** A sample state's units, titles and annotations describe its data, so a new chart does not inherit them. */
 var SAMPLE_KEYS = [
@@ -20764,29 +21889,10 @@ function sampleFree(defaults) {
 	}
 	return out;
 }
-function resolveComponentAndState(spec, options) {
-	const entry = COMPONENTS[spec.kind];
-	const needed = Object.entries(sampleFree(entry.defaults)).filter(([field]) => !entry.schema.shape[field].safeParse(void 0).success);
-	const merged = {
-		...Object.fromEntries(needed),
-		...spec.state
-	};
-	if (options.width) merged.widthPt = options.width;
-	if (options.height) merged.heightPt = options.height;
-	if (options.locale && !spec.state.locale) merged.locale = options.locale;
-	if (options.grouping !== void 0 && spec.state.grouping === void 0) merged.grouping = options.grouping;
-	const pal = options.palette ? PALETTES[options.palette] : null;
-	entry.finish?.(merged, spec.state, pal);
-	return {
-		component: entry.component,
-		state: merged
-	};
-}
 /** Inserts a validated chart onto an existing `PowerPointPresentation`. */
 async function insertChart(deck, spec, options = {}) {
-	const check = validateChartSpec(spec);
-	if (!check.ok) throw new Error(`Invalid ${spec.kind} chart spec:\n- ${check.errors.join("\n- ")}`);
-	const { component, state } = resolveComponentAndState(spec, options);
+	const component = COMPONENTS[spec.kind];
+	const state = resolveState(spec, options);
 	if (deck.slides.items.length === 0) deck.slides.add();
 	const slideIndex = options.slide ?? 0;
 	const slide = deck.slides.items[slideIndex];
@@ -20829,7 +21935,7 @@ async function insertChart(deck, spec, options = {}) {
 		component: info
 	};
 }
-var kindOfType = (type) => Object.keys(COMPONENTS).find((k) => COMPONENTS[k].component.type === type);
+var kindOfType = (type) => Object.keys(COMPONENTS).find((k) => COMPONENTS[k].type === type);
 var tagOf = (s, key) => s.tags.items.find((t) => t.key === key)?.value;
 /** Every chart element in an opened deck, component carriers and native column charts alike. */
 function readCharts(deck) {
@@ -20874,7 +21980,7 @@ async function updateChart(deck, id, patch) {
 	const slide = deck.slides.items[found.slide];
 	const mine = slide.shapes.items.filter((s) => tagOf(s, "CHART_ID") === id);
 	if (mine.length === 0) {
-		await updateComponent(deck, COMPONENTS[found.kind].component, id, state);
+		await updateComponent(deck, COMPONENTS[found.kind], id, state);
 		return {
 			...found,
 			state
@@ -21127,9 +22233,10 @@ var CHART_CATALOG = [
 		rendering: "native-chart+shapes",
 		bestFor: "Time-series evolution, revenue mix, side-by-side comparisons (clustered), ranked players (bar, sorted), price curves (line), mix over time (area: area true, stacked or 100%), revenue with margin (combination) and valuation ranges (football field: bar orientation, line series, errorBars).",
 		keyAnnotations: [
-			"series[].type: column | line; axis: primary | secondary; marker; smooth; lineStyle; labels",
+			"series[].type: column | line | net | table; axis: primary | secondary; marker; smooth; lineStyle; labels",
 			"errorBars: [{ from, to, weight }] between two series",
 			"orientation: column | bar",
+			"dateAxis projects ISO dates by elapsed time on lines. averageLines recompute on edits and accept series and weightBy.",
 			"area: true draws the stacked or 100% layout as areas",
 			"layout: stacked | 100% | clustered",
 			"categoryOrder: sheet | reverse | descending | ascending",
@@ -21151,6 +22258,7 @@ var CHART_CATALOG = [
 		rendering: "native-shapes",
 		bestFor: "P&L bridges (Revenue -> Gross Margin -> EBIT), variance analysis, and cash flow walks.",
 		keyAnnotations: [
+			"Horizontal bars with optional reverseRows, or vertical columns",
 			"Subtotals & Totals",
 			"Stacked step series",
 			"Connectors",
@@ -21165,6 +22273,7 @@ var CHART_CATALOG = [
 		bestFor: "2D market sizing (region width × product mix height) and competitive share maps.",
 		keyAnnotations: [
 			"Proportional column widths",
+			"Ridge outline, gridlines and unit-axis maximum, mean or weighted mean",
 			"Segment % & absolute labels",
 			"Share span bracket"
 		]
@@ -21336,6 +22445,54 @@ var CHART_CATALOG = [
 			"Category labels outside with leader lines, or a legend",
 			"Title in the doughnut hole"
 		]
+	},
+	{
+		kind: "heatmap",
+		componentType: "reducto.heatmap",
+		name: "Heatmap",
+		rendering: "native-shapes",
+		bestFor: "Compare values across a matrix using a shared color scale.",
+		keyAnnotations: ["Rows of values by column, optional [min, max] domain"]
+	},
+	{
+		kind: "bump",
+		componentType: "reducto.bump",
+		name: "Bump chart",
+		rendering: "native-shapes",
+		bestFor: "Track changes in rank over successive periods.",
+		keyAnnotations: ["Highest value first unless ascending is true"]
+	},
+	{
+		kind: "smallMultiples",
+		componentType: "reducto.smallMultiples",
+		name: "Small multiples",
+		rendering: "native-shapes",
+		bestFor: "Compare aligned trends or bars across a grid with a shared value scale.",
+		keyAnnotations: ["Set across and mark (line or bar)"]
+	},
+	{
+		kind: "boxPlot",
+		componentType: "reducto.boxPlot",
+		name: "Box and whisker",
+		rendering: "native-shapes",
+		bestFor: "Compare distributions, medians and outliers from raw observations.",
+		keyAnnotations: ["Inclusive quartiles, whiskers and individual outliers"]
+	},
+	{
+		kind: "funnel",
+		componentType: "reducto.funnel",
+		name: "Funnel",
+		rendering: "native-shapes",
+		bestFor: "Compare volumes across successive stages.",
+		keyAnnotations: ["Stages in input order, widths proportional to values"]
+	},
+	{
+		kind: "treemap",
+		componentType: "reducto.treemap",
+		name: "Treemap",
+		rendering: "native-shapes",
+		bestFor: "Compare shares of a total by area.",
+		keyAnnotations: ["Binary area partition with optional per-item colors"]
 	},
 	{
 		kind: "symbol",
@@ -21773,4 +22930,547 @@ function addLabel(slide, text, box, opts) {
 	});
 	return tb;
 }
-export { CHART_CATALOG, CHART_COMPONENTS, ChartDeck, ChartLibrary, ChartSlide, DEFAULT_AGENDA, DEFAULT_AREA_100_CHART, DEFAULT_AREA_CHART, DEFAULT_BUBBLE_MATRIX, DEFAULT_CLUSTERED_COLUMN, DEFAULT_COMBO_CHART, DEFAULT_FOOTBALL_FIELD, DEFAULT_GANTT, DEFAULT_HARVEY_BALL, DEFAULT_LINE_CHART, DEFAULT_LOGO_WALL, DEFAULT_MEKKO, DEFAULT_PIE, DEFAULT_PROCESS_FLOW, DEFAULT_SANKEY, DEFAULT_SCATTER, DEFAULT_STACKED_BAR, DEFAULT_STACKED_COLUMN, DEFAULT_TABLE, DEFAULT_TICK_MATRIX, DEFAULT_TORNADO, DEFAULT_TRENDS_TABLE, DEFAULT_VALUE_CHAIN, DEFAULT_WATERFALL, GLYPHS, PALETTES, addIcon, addImage, addProcessArrows, addSmartShape, alignShapes, applyFields, applyScheme, bubbleDrawOrder, cagr, cellKey, chartSpecJsonSchema, connectPoints, cycleSymbol, deleteGanttRow, distributeShapes, fitScaleToData, fitToText, fittingFontSize, flipShape, groupShapes, imageSize, insertChart, insertGanttRow, insertGlyph, moveGanttRow, orderShape, parseStyleFile, readCharts, recolorSvg, resetScale, resolveAnchors, restoreLabel, rotateShape, roundFlexibly, roundTo, sameFontSize, sameScale, sameSize, sampleFree, saveSlides, setLabel, setLocale, setNumberFormat, setTableCell, swapShapes, syncNativeEdits, ungroupShape, updateAgenda, updateChart, validateChartSpec };
+// src/core/plot.ts
+/** Each series can read the plot's rows, or bind its own rows and join by category. */
+function seriesBuilder(kind, defaults = {}) {
+	function build(input, options = {}) {
+		if (typeof input === "string") return {
+			...defaults,
+			...options,
+			kind,
+			y: input
+		};
+		const { x = "x", y = "y", ...style } = options;
+		return {
+			kind: "bound",
+			type: kind,
+			values: input.map((row, i) => {
+				const fields = row;
+				return {
+					x: category(fields[x], x, i),
+					y: numberAt(fields[y], y, i)
+				};
+			}),
+			field: y,
+			style: {
+				...defaults,
+				...style
+			}
+		};
+	}
+	return build;
+}
+var bars = seriesBuilder("bars");
+var area = seriesBuilder("area");
+var line = seriesBuilder("line");
+var points = seriesBuilder("line", {
+	marker: "circle",
+	lineStyle: "none"
+});
+var netLine = (y, options = {}) => ({
+	kind: "net",
+	y,
+	...options
+});
+var tableRow = (y, options = {}) => ({
+	kind: "table",
+	y,
+	...options
+});
+var averageLine = (spec = {}) => ({
+	kind: "average",
+	spec
+});
+var callout = (category, series, text, color) => ({
+	kind: "callout",
+	spec: {
+		category: String(category),
+		series,
+		text,
+		color
+	}
+});
+var interval = (from, to, style = {}) => ({
+	...style,
+	kind: "interval",
+	from,
+	to
+});
+var referenceLine = (value, style = {}) => ({
+	kind: "reference",
+	spec: {
+		...style,
+		value
+	}
+});
+var differenceArrow = (from, to, mode = "delta") => ({
+	kind: "difference",
+	spec: {
+		from: String(from),
+		to: String(to),
+		mode
+	}
+});
+var cagrArrow = (from, to, style = {}) => ({
+	kind: "cagr",
+	spec: {
+		...style,
+		from: String(from),
+		to: String(to)
+	}
+});
+function category(value, field, i) {
+	if ((typeof value !== "string" || !value.trim()) && !Number.isFinite(value)) throw new Error(`Invalid category ${field} at row ${i + 1}`);
+	return String(value);
+}
+function numberAt(value, field, i) {
+	if (value === null || typeof value === "number" && Number.isFinite(value)) return value;
+	throw new Error(`Expected a number or null for ${field} at row ${i + 1}`);
+}
+function checked(spec) {
+	const result = validateChartSpec(spec);
+	if (!result.ok) throw new Error(result.errors.join("\n"));
+	return spec;
+}
+/** Compose annotations before measurement, so the chart can reserve space and place labels together. */
+function annotate(chart, ...annotations) {
+	const result = structuredClone(chart);
+	for (const a of annotations) if (a.kind === "average") {
+		if (result.kind !== "stackedColumn") throw new Error("Use averageLine on a Cartesian plot");
+		(result.state.averageLines ??= []).push(a.spec);
+	} else if (a.kind === "reference") {
+		if (result.kind === "waterfall" && (a.spec.axis || a.spec.extend !== void 0 || result.state.valueLine)) throw new Error("Waterfalls support one reference line on the existing scale");
+		if (result.kind === "stackedColumn" && result.state.valueLine) (result.state.referenceLines ??= []).push(a.spec);
+		else result.state.valueLine = a.spec;
+	} else if (a.kind === "callout") {
+		if (result.kind !== "stackedColumn") throw new Error("Callouts require a Cartesian series");
+		(result.state.callouts ??= []).push(a.spec);
+	} else if (a.kind === "cagr") (result.state.cagrArrows ??= []).push(a.spec);
+	else if (result.kind === "waterfall") (result.state.arrows ??= []).push(a.spec);
+	else {
+		if (result.state.area || !result.state.series.some((s) => !s.type || s.type === "column")) throw new Error("Difference arrows require bars or a waterfall");
+		(result.state.diffArrows ??= []).push(a.spec);
+	}
+	return checked(result);
+}
+function plot(input) {
+	const { data, x, layers, palette = "navy", ...options } = input;
+	const annotations = [];
+	const custom = [];
+	const series = [];
+	const endpoints = /* @__PURE__ */ new Map();
+	for (const layer of layers) if (layer.kind === "line") endpoints.set(layer.y, layer.name ?? layer.y);
+	const errorBars = [];
+	if (!Object.hasOwn(PALETTES, palette)) throw new Error(`Unknown palette: ${palette}`);
+	const colors = PALETTES[palette].series;
+	const color = () => colors[series.length % colors.length];
+	const categories = /* @__PURE__ */ new Set();
+	const shared = data?.map((row, i) => category(row[x], x, i)) ?? [];
+	const joined = layers.some((l) => l.kind === "bound");
+	if (joined && new Set(shared).size !== shared.length) throw new Error("Joining series requires unique categories");
+	shared.forEach((c) => categories.add(c));
+	const sources = [];
+	const read = (field) => {
+		if (!data) throw new Error(`No shared data for field "${field}"`);
+		const values = data.map((row, i) => numberAt(row[field], field, i));
+		return (_label, i) => values[i] ?? null;
+	};
+	let hasBars = false, hasAreas = false;
+	function add(kind, field, style, source) {
+		hasBars ||= kind === "bars";
+		hasAreas ||= kind === "area";
+		sources.push(source);
+		series.push({
+			...style,
+			name: style.name ?? field,
+			color: style.color ?? color(),
+			type: kind === "line" ? "line" : "column"
+		});
+	}
+	for (const l of layers) switch (l.kind) {
+		case "custom":
+			custom.push(l);
+			break;
+		case "bound": {
+			const byCategory = /* @__PURE__ */ new Map();
+			for (const { x, y } of l.values) {
+				const label = String(x);
+				if (byCategory.has(label)) throw new Error(`Duplicate category "${label}" in ${l.style.name ?? l.field}`);
+				categories.add(label);
+				byCategory.set(label, y);
+			}
+			const base = l.field === "y" ? l.style.lineStyle === "none" ? "Points" : l.type[0].toUpperCase() + l.type.slice(1) : l.field;
+			let name = base;
+			for (let i = 2; series.some((s) => s.name === name); i++) name = base + " " + i;
+			add(l.type, name, l.style, (label) => byCategory.get(label) ?? null);
+			break;
+		}
+		case "bars":
+		case "area":
+		case "line": {
+			const { kind, y, ...style } = l;
+			add(kind, y, style, read(y));
+			break;
+		}
+		case "net":
+		case "table": {
+			const { kind, y, ...style } = l;
+			sources.push(read(y));
+			series.push({
+				...style,
+				type: kind,
+				name: style.name ?? y,
+				color: style.color ?? color()
+			});
+			break;
+		}
+		case "interval": {
+			const { from, to, weight } = l;
+			if (from === to || weight !== void 0 && !(weight > 0)) throw new Error("Intervals need distinct fields and positive weight");
+			const fill = l.color ?? color();
+			const linked = endpoints.has(from) && endpoints.has(to);
+			for (const field of [from, to]) {
+				if (endpoints.has(field)) continue;
+				add("line", field, {
+					color: fill,
+					lineStyle: "none",
+					labels: "all"
+				}, read(field));
+				endpoints.set(field, field);
+			}
+			errorBars.push({
+				from: endpoints.get(from),
+				to: endpoints.get(to),
+				weight,
+				color: fill,
+				caps: l.caps ?? (linked && !weight ? false : void 0)
+			});
+			break;
+		}
+		case "average":
+		case "callout":
+		case "difference":
+		case "cagr":
+		case "reference":
+			annotations.push(l);
+			break;
+		default: throw new Error("Unknown plot layer");
+	}
+	if (!series.some((s) => s.type !== "table")) throw new Error("Include at least one plotted series");
+	if (hasAreas && series.some((s) => s.type === "table" || s.type === "net")) throw new Error("Net lines and table rows require columns");
+	if (options.orientation === "bar" && series.some((s) => s.type === "table")) throw new Error("Table rows require a vertical plot");
+	if (hasAreas && (options.orientation === "bar" || options.layout === "clustered" || hasBars)) throw new Error("Areas require vertical stacked or 100% layout without bars");
+	const rows = (joined ? [...categories] : shared).map((label, i) => ({
+		label,
+		values: sources.map((get) => get(label, i))
+	}));
+	const spec = annotate({
+		kind: "stackedColumn",
+		state: {
+			...options,
+			series,
+			columns: rows,
+			errorBars,
+			area: hasAreas
+		}
+	}, ...annotations);
+	return custom.length ? {
+		kind: "composition",
+		spec,
+		layers: custom
+	} : spec;
+}
+// src/core/svg.ts
+var escapeXml = (s) => s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;");
+var paint = (s) => !s ? "none" : /^#?[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(s) ? "#" + s.replace(/^#/, "") : /^[a-z]+$/i.test(s) ? s : "none";
+var xy = ({ x, y }) => `${x},${y}`;
+var stroke = (s) => !s ? "" : ` stroke="${paint(s.color)}" stroke-width="${s.weight}"` + (s.dash ? ` stroke-dasharray="${s.dash === "longDash" ? "8 4" : "4 3"}"` : "");
+var rotate = (r, angle) => !angle ? "" : ` transform="rotate(${angle} ${r.left + r.width / 2} ${r.top + r.height / 2})"`;
+function wedge(c, r, inner, start, end) {
+	const at = (a, radius) => xy({
+		x: c.x + Math.sin(a) * radius,
+		y: c.y - Math.cos(a) * radius
+	});
+	const arc = (radius, a, b, sweep) => [(a + b) / 2, b].map((t) => `A${radius} ${radius} 0 0 ${sweep} ${at(t, radius)}`).join("");
+	const back = inner ? at(end, inner) + arc(inner, end, start, 0) : xy(c);
+	return `d="M${at(start, r)}${arc(r, start, end, 1)}L${back}Z"`;
+}
+function pie(p, box) {
+	const pull = (p.pulled?.percent ?? 0) / 100;
+	const r = box.width / (2 * (1 + pull));
+	return sectors(p.slices, p.firstAngle).map(({ data, startAngle, endAngle }, i) => {
+		if (data.value <= 0) return "";
+		const mid = (startAngle + endAngle) / 2;
+		const d = i === p.pulled?.index ? r * pull : 0;
+		const c = {
+			x: box.left + box.width / 2 + d * Math.sin(mid),
+			y: box.top + box.height / 2 - d * Math.cos(mid)
+		};
+		return `<path fill="${paint(data.color)}" ${wedge(c, r, r * p.hole / 100, startAngle, endAngle)}/>`;
+	}).join("");
+}
+function rectangle(m) {
+	const { left: x, top: y, width: w, height: h } = m.rect;
+	const cx = x + w / 2, cy = y + h / 2;
+	const style = `fill="${paint(m.fill)}"${stroke(m.stroke)}${rotate(m.rect, m.rotation)}`;
+	const tip = Math.min(w / 2, h / 2);
+	switch (m.preset) {
+		case "Ellipse": return `<ellipse cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${h / 2}" ${style}/>`;
+		case "Pie": {
+			const [a = 270, b = 0] = m.adjustments ?? [];
+			const start = (a + 90) * Math.PI / 180;
+			return `<g ${style}><path ${wedge({
+				x: cx,
+				y: cy
+			}, w / 2, 0, start, start + (b - a + 360) % 360 * Math.PI / 180)}/></g>`;
+		}
+		case "Triangle": return `<path d="M${cx} ${y}L${x + w} ${y + h}H${x}Z" ${style}/>`;
+		case "LeftArrow": return `<path d="M${x} ${cy}L${x + w} ${y}V${y + h}Z" ${style}/>`;
+		case "RightBracket":
+		case "RightBrace": return `<path d="M${x} ${y}h${w}v${h}h${-w}" ${style}/>`;
+		case "RightArrow":
+		case "Chevron":
+		case "HomePlate": return `<path d="M${x} ${y}H${x + w - tip}L${x + w} ${cy}L${x + w - tip} ${y + h}H${x}L${x + (m.preset === "Chevron" ? tip : 0)} ${cy}Z" ${style}/>`;
+		default: return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${m.preset === "RoundRectangle" ? tip : 0}" ${style}/>`;
+	}
+}
+function draw(m) {
+	switch (m.kind) {
+		case "group": return m.marks.map(draw).join("");
+		case "native": return m.chart.type === "pie" ? pie(m.chart, m.plot) : m.drawn.map(draw).join("");
+		case "rect": return rectangle(m);
+		case "disc": return `<circle cx="${m.disc.x}" cy="${m.disc.y}" r="${m.disc.r}" fill="${paint(m.fill)}"${stroke(m.stroke)}/>`;
+		case "line": {
+			const [a, b] = m.seg;
+			const path = `<path d="M${xy(a)}L${xy(b)}"${stroke(m.stroke)}/>`;
+			if (!m.stroke.arrow) return path;
+			const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+			return path + `<path transform="translate(${xy(b)}) rotate(${angle}) scale(${m.stroke.weight})" d="M0 0L-5 2V-2Z" fill="${paint(m.stroke.color)}"/>`;
+		}
+		case "path": return `<${m.fill ? "polygon" : "polyline"} points="${m.points.map(xy).join(" ")}" fill="${paint(m.fill)}" fill-opacity="${m.opacity ?? 1}"${stroke(m.stroke)}/>`;
+		case "marker": {
+			const r = m.size / 2;
+			const shape = {
+				circle: `<circle r="${r}"/>`,
+				square: `<rect x="${-r}" y="${-r}" width="${m.size}" height="${m.size}"/>`,
+				triangle: `<path d="M0 ${-r}L${r} ${r}H${-r}Z"/>`,
+				diamond: `<path d="M0 ${-r}L${r} 0L0 ${r}L${-r} 0Z"/>`
+			}[m.shape];
+			return `<g transform="translate(${xy(m.at)})" fill="${paint(m.color)}">${shape}</g>`;
+		}
+		case "text": {
+			const { box, style } = m;
+			const [anchor, fraction] = style.align === "left" ? ["start", 0] : style.align === "right" ? ["end", 1] : ["middle", .5];
+			const lines = m.lines.map((s, i) => {
+				const content = m.runs?.[i]?.map((r) => r.bold ? `<tspan font-weight="bold">${escapeXml(r.text)}</tspan>` : escapeXml(r.text)).join("") ?? escapeXml(s);
+				return `<tspan x="${box.left + box.width * fraction}" y="${box.top + (i + .5) * lineHeight(style.size)}">${content}</tspan>`;
+			});
+			return `<text text-anchor="${anchor}" dominant-baseline="central" font-size="${style.size}" font-weight="${style.bold ? "bold" : "normal"}" fill="${paint(style.color)}"${rotate(box, m.rotation)}>${lines.join("")}</text>`;
+		}
+	}
+}
+/** Standalone vector preview. Native Office shapes are approximated using scene geometry. */
+function renderSvg(scene) {
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${scene.width} ${scene.height}" width="${scene.width}" height="${scene.height}" font-family="Aptos, Arial, sans-serif" xml:space="preserve">${scene.marks.map(draw).join("")}</svg>`;
+}
+// src/core/recipes.ts
+function builder(kind) {
+	return (state) => {
+		const chart = {
+			kind,
+			state
+		};
+		const result = validateChartSpec(chart);
+		if (!result.ok) throw new Error(result.errors.join("\n"));
+		return chart;
+	};
+}
+var heatmap = builder("heatmap");
+var bump = builder("bump");
+var boxPlot = builder("boxPlot");
+var funnel = builder("funnel");
+var treemap = builder("treemap");
+var smallMultiples = builder("smallMultiples");
+function dumbbell({ data, names = ["Before", "After"], colors, ...format }) {
+	return plot({
+		...format,
+		data,
+		x: "label",
+		orientation: "bar",
+		valueAxis: true,
+		legendPosition: "bottom",
+		layers: [
+			interval("before", "after", {
+				color: "#88968F",
+				caps: false
+			}),
+			points("before", {
+				name: names[0],
+				color: colors?.[0]
+			}),
+			points("after", {
+				name: names[1],
+				color: colors?.[1]
+			})
+		]
+	});
+}
+function slopegraph({ data, names = ["Before", "After"], ...format }) {
+	if (names[0] === names[1]) throw new Error("Slopegraph endpoints need distinct names");
+	return plot({
+		...format,
+		valueAxis: false,
+		legendPosition: "series",
+		layers: data.map((r) => line([{
+			x: names[0],
+			y: r.before
+		}, {
+			x: names[1],
+			y: r.after
+		}], {
+			name: r.label,
+			color: r.color,
+			marker: "circle",
+			labels: "all"
+		}))
+	});
+}
+function pareto({ data, colors, ...format }) {
+	const total = data.reduce((a, b) => a + b.value, 0);
+	if (!Number.isFinite(total) || total <= 0 || data.some((r) => r.value < 0)) throw new Error("Pareto requires nonnegative values with a positive sum");
+	let running = 0;
+	const rows = [...data].sort((a, b) => b.value - a.value).map((r) => ({
+		...r,
+		cumulative: (running += r.value) / total * 100
+	}));
+	return plot({
+		...format,
+		data: rows,
+		x: "label",
+		secondaryAxisMin: 0,
+		secondaryAxisMax: 100,
+		secondaryUnit: {
+			suffix: "%",
+			decimals: 0
+		},
+		valueAxis: true,
+		legendPosition: "bottom",
+		showTotals: false,
+		layers: [bars("value", {
+			name: "Value",
+			color: colors?.[0]
+		}), line("cumulative", {
+			name: "Cumulative",
+			axis: "secondary",
+			marker: "circle",
+			color: colors?.[1]
+		})]
+	});
+}
+// src/core/analytics-samples.ts
+var matrix = () => ({
+	widthPt: 620,
+	heightPt: 320,
+	columns: [
+		"Q1",
+		"Q2",
+		"Q3",
+		"Q4"
+	],
+	rows: [
+		{
+			label: "East",
+			values: [
+				12,
+				17,
+				19,
+				24
+			]
+		},
+		{
+			label: "West",
+			values: [
+				20,
+				16,
+				21,
+				16
+			]
+		},
+		{
+			label: "North",
+			values: [
+				15,
+				13,
+				14,
+				20
+			]
+		}
+	]
+});
+var DEFAULT_HEATMAP = matrix();
+var DEFAULT_BUMP = matrix();
+var DEFAULT_SMALL_MULTIPLES = matrix();
+var DEFAULT_BOX_PLOT = {
+	widthPt: 620,
+	heightPt: 320,
+	rows: [{
+		label: "East",
+		values: [
+			4,
+			6,
+			7,
+			8,
+			9,
+			10,
+			19
+		]
+	}, {
+		label: "West",
+		values: [
+			2,
+			3,
+			5,
+			6,
+			9,
+			12,
+			14
+		]
+	}]
+};
+var DEFAULT_FUNNEL = {
+	widthPt: 620,
+	heightPt: 320,
+	items: [
+		{
+			label: "Leads",
+			value: 500
+		},
+		{
+			label: "Trials",
+			value: 260
+		},
+		{
+			label: "Orders",
+			value: 120
+		}
+	]
+};
+var DEFAULT_TREEMAP = {
+	widthPt: 620,
+	heightPt: 320,
+	items: [
+		{
+			label: "East",
+			value: 40
+		},
+		{
+			label: "West",
+			value: 34
+		},
+		{
+			label: "North",
+			value: 26
+		}
+	]
+};
+export { CHART_CATALOG, CHART_COMPONENTS, ChartDeck, ChartLibrary, ChartSlide, DEFAULT_AGENDA, DEFAULT_AREA_100_CHART, DEFAULT_AREA_CHART, DEFAULT_BOX_PLOT, DEFAULT_BUBBLE_MATRIX, DEFAULT_BUMP, DEFAULT_CLUSTERED_COLUMN, DEFAULT_COMBO_CHART, DEFAULT_FOOTBALL_FIELD, DEFAULT_FUNNEL, DEFAULT_GANTT, DEFAULT_HARVEY_BALL, DEFAULT_HEATMAP, DEFAULT_LINE_CHART, DEFAULT_LOGO_WALL, DEFAULT_MEKKO, DEFAULT_PIE, DEFAULT_PROCESS_FLOW, DEFAULT_SANKEY, DEFAULT_SCATTER, DEFAULT_SMALL_MULTIPLES, DEFAULT_STACKED_BAR, DEFAULT_STACKED_COLUMN, DEFAULT_TABLE, DEFAULT_TICK_MATRIX, DEFAULT_TORNADO, DEFAULT_TREEMAP, DEFAULT_TRENDS_TABLE, DEFAULT_VALUE_CHAIN, DEFAULT_WATERFALL, GLYPHS, PALETTES, addIcon, addImage, addProcessArrows, addSmartShape, alignShapes, annotate, applyFields, applyScheme, area, averageLine, bars, boxPlot, boxStats, bubbleDrawOrder, bump, cagr, cagrArrow, callout, cellKey, chartSpecJsonSchema, compile, connectPoints, cycleSymbol, deleteGanttRow, differenceArrow, distributeShapes, dumbbell, emit as emitScene, fitScaleToData, fitToText, fittingFontSize, flipShape, funnel, groupShapes, heatmap, imageSize, insertChart, insertGanttRow, insertGlyph, interval, layer, line, moveGanttRow, netLine, orderShape, pareto, parseStyleFile, plot, points, readCharts, recolorSvg, referenceLine, renderSvg, resetScale, resolveAnchors, restoreLabel, rotateShape, roundFlexibly, roundTo, sameFontSize, sameScale, sameSize, sampleFree, saveSlides, setLabel, setLocale, setNumberFormat, setTableCell, slopegraph, smallMultiples, swapShapes, syncNativeEdits, tableRow, treemap, ungroupShape, updateAgenda, updateChart, validateChartSpec };
