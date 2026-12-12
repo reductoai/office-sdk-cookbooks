@@ -116,7 +116,13 @@ export function tornadoScene(state: TornadoState): Scene {
   };
   const gap = em(fs, SPACE.gap);
   const axisOf = (s: "left" | "right", texts: string[], role: string) =>
-    categoryAxis({ side: s, texts, slots: (p) => rows.map((_r, i) => band(rows.length, p.top, bottom(p)).slot(i)), fontSize: fs, maxWidth: side, role, gap, align: s === "right" ? "far" : "near" });
+    categoryAxis({
+      side: s, texts, fontSize: fs, maxWidth: side, role, gap, align: s === "right" ? "far" : "near",
+      slots: (p) => {
+        const b = band(rows.length, p.top, bottom(p));
+        return rows.map((_r, i) => b.slot(i));
+      },
+    });
   const names = axisOf("left", rows.map((r) => r.label), "row");
   const swing = axisOf("right", rows.map((r) => fmt(r.l + r.r)), "swing");
   const swingHead = measure("Swing", { ...style, bold: true });

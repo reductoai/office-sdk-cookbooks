@@ -1,10 +1,11 @@
+import { applyOverlays, overlayGuides, type Overlay } from "../chart/overlay.ts";
 import { isDark } from "../chart/theme.ts";
 import type { PptxComponent } from "@reductoai/pptx/components";
 import {
   type Candidate, type Domain, type Dropped, type Guide, type LabelSpec, type Mark, type Placed,
   type Rect, type Reach, type Scene, COLORS, EPS, LABEL_COST, MAX_ROUNDS, SPACE, STROKE, around, band, beside, bottom, centre, centred, broken, dock, em,
   categoryAxis, fitEntries, inset, segmentMeetsRect, fitSpan, reachAt, breakUnder, labelMarks, labelShapes, legend, line, lineWidth, measure, place, rectAt, right,
-  scale,
+  scale, linear,
 } from "../chart/index.ts";
 import * as z from "zod";
 import { ValueBreak, ValueLine } from "./column-state.ts";
@@ -60,6 +61,9 @@ export const WaterfallCagr = z.strictObject({
 export type WaterfallCagr = z.infer<typeof WaterfallCagr>;
 
 export const WaterfallState = z.strictObject({
+  orientation: z.enum(["column","bar"]).optional(),
+  /** Place the first horizontal bar at the bottom, preserving the running total order. */
+  reverseRows: z.boolean().optional(),
   /** Per-label edits; a column's own value label has no series. */
   labels: z.array(LabelOverride).optional(),
   /** A value line: a dashed rule across the plot at a value. */
@@ -339,8 +343,8 @@ function routes(
 }
 
 /** The layout, routing the level arrows again until their routes hold on the page they lay out. */
-function layout(state: WaterfallState) {
-  let L = fit(state, null);
+function layout(state: WaterfallState, overlays: readonly Overlay[] = []) {
+  let L = fit(state, null, overlays);
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const { cols, bands, s, rooms } = L;
     // Each column's outside labels, as wide as the widest.
@@ -370,7 +374,7 @@ function layout(state: WaterfallState) {
     };
     const next = routes(cols, L.arrows.levels, (v) => s.map(v), (m) => [s.map(cols[m]!.hi) - rooms[m]!.above, s.map(cols[m]!.lo) + rooms[m]!.below], shaftMeets, holdsPill);
     if (next.every((k, n) => k === L.routed[n])) break;
-    L = fit(state, next);
+    L = fit(state, next, overlays);
   }
   return L;
 }
@@ -379,7 +383,7 @@ function layout(state: WaterfallState) {
  * The plot, the column bands and the value scale, shared by the scene and the connector points. Guides dock around
  * the plot; the scale is the steepest one that keeps every column, its outside labels and the arrows above it inside.
  */
-function fit(state: WaterfallState, given: (number | null)[] | null) {
+function fit(state: WaterfallState, given: (number | null)[] | null, overlays: readonly Overlay[]) {
   const fs = fontSizeOf(state);
   const style = { size: fs };
   const pad = em(fs, SPACE.pad);
@@ -439,7 +443,7 @@ function fit(state: WaterfallState, given: (number | null)[] | null) {
     },
     { side: "right", layer: 1, size: () => (items.length ? pad + key.width : 0) },
   ];
-  const { plot, slots } = dock(frame, guides, em(fs, SPACE.gap));
+  const { plot, slots } = dock(frame, overlayGuides(overlays, guides), em(fs, SPACE.gap));
   const bands = bandsFor(plot);
 
   // Value labels and their room at the column ends.
@@ -647,9 +651,166 @@ function labelSpecs(state: WaterfallState, L: Layout): LabelSpec[] {
   return specs;
 }
 
+/** Both horizontal directions share the vertical waterfall's running totals and native series. */
+function horizontalLayout(state: WaterfallState, overlays: readonly Overlay[] = []) {
+  const cols = solve(state),
+    fs = fontSizeOf(state),
+    pad = em(fs, SPACE.pad),
+    fmt = formatter(state);
+  const frame = rectAt(0, 0, state.widthPt, state.heightPt);
+  const names = Math.min(
+    frame.width * (1 - SPACE.plotShare),
+    Math.max(...cols.map((c) => measure(c.label, { size: fs }).width)) + 2 * pad,
+  );
+  const values = Math.max(...cols.map((c) => measure(fmt(c.net), { size: fs }).width)) + 2 * pad;
+  const diff = arrowsOf(state, cols, fs);
+  const arrows = [...diff.levels, ...diff.totals];
+  const tracks = arrows.map((a) => a.m.width + 2 * pad);
+  const key = legend(showsLegend(state) ? legendItems(state, cols) : [], fs, frame.width, true);
+  const guides = overlayGuides(overlays, [
+    { side: "left", size: () => names },
+    { side: "right", size: () => values + tracks.reduce((a, b) => a + b, 0) },
+    { side: "top", size: () => (state.valueLine ? fs * 2 : 0) },
+    { side: "bottom", size: () => key.height },
+  ]);
+  const { plot, slots } = dock(frame, guides, pad);
+  const lo = Math.min(0, ...cols.map((c) => c.lo)),
+    hi = Math.max(0, ...cols.map((c) => c.hi));
+  const max = hi === lo ? 1 : hi;
+  const x = scale(linear(lo, max, 2, { min: lo, max }), plot.left, right(plot)).map;
+  const bands = band(cols.length, plot.top, bottom(plot));
+  const row = (i: number) => (state.reverseRows ? cols.length - 1 - i : i);
+  const y = (i: number) => bands.centre(row(i));
+  const box = (i: number, a: number, b: number) => rectAt(x(a), bands.start(row(i)), x(b) - x(a), bands.width);
+  return { cols, fs, pad, fmt, frame, plot, slots, lo, hi: max, x, bands, y, box, arrows, values, tracks, key };
+}
+
+function horizontalScene(state: WaterfallState, overlays: readonly Overlay[]): Scene {
+  const { cols, fs, pad, fmt, frame, plot, slots, lo, hi, x, bands, y, box, arrows, values, tracks, key } =
+    horizontalLayout(state, overlays);
+  const drawn: Mark[] = [],
+    specs: LabelSpec[] = [];
+  const marks: Mark[] = [
+    {
+      kind: "native",
+      role: "bars",
+      plot,
+      drawn,
+      chart: {
+        type: "bars",
+        categories: cols.map((c) => c.label),
+        series: nativeSeries(state, cols, (v) => v),
+        options: {
+          type: "BarStacked",
+          reverseCategories: !state.reverseRows,
+          min: lo,
+          max: hi,
+          gapWidth: (SPACE.bandGap / (1 - SPACE.bandGap)) * 100,
+        },
+      },
+    },
+  ];
+  const connector = { color: COLORS.ink, weight: STROKE.grid, dash: "dash" as const };
+  marks.push(line({ x: x(0), y: plot.top }, { x: x(0), y: bottom(plot) }, "baseline"));
+  const add = (id: string, text: string, candidates: Candidate[], role: string, color: string = COLORS.ink) =>
+    specs.push({ id, key: id, text, role, color, candidates });
+  cols.forEach((c, i) => {
+    const name = labelShapes(c.label, { size: fs }).map((m) => beside(box(i, lo, lo), m, "left", fs));
+    add("cat" + i, c.label, name, "category");
+    if (i && !c.restart) {
+      const u = x(cols[i - 1]!.end),
+        d = state.reverseRows ? -1 : 1;
+      marks.push(
+        line(
+          { x: u, y: y(i - 1) + (d * bands.width) / 2 },
+          { x: u, y: y(i) - (d * bands.width) / 2 },
+          "connector",
+          connector,
+        ),
+      );
+    }
+    for (const p of drawnPieces(c)) {
+      if (p.hi === p.lo) continue;
+      const r = box(i, p.lo, p.hi),
+        fill = colorOf(state, p, !onBase(c)),
+        id = pieceKey(i, p);
+      drawn.push({ kind: "rect", role: "bar", rect: r, fill, key: id });
+      if (!onBase(c)) {
+        const text = fmt(p.value),
+          m = measure(text, { size: fs });
+        const inside =
+          m.width + 2 * pad <= r.width && m.height <= r.height
+            ? [{ ...centred(centre(r), m), color: isDark(fill) ? COLORS.onDark : COLORS.ink }]
+            : [];
+        add(id, text, [...inside, beside(r, m, "right", fs, pad), beside(r, m, "left", fs, 2 * pad)], "value");
+      }
+    }
+    if (endLabelled(state, c) || !c.pieces.length) {
+      const text = fmt(c.net),
+        m = measure(text, { size: fs }),
+        r = box(i, c.lo, c.hi);
+      add(columnKey(i), text, [beside(r, m, "right", fs), beside(r, m, "left", fs, pad)], "total");
+    }
+  });
+  const rule = state.valueLine;
+  if (rule && rule.value >= lo && rule.value <= hi) {
+    const at = x(rule.value),
+      color = rule.color ?? COLORS.ink;
+    marks.push({
+      ...line({ x: at, y: plot.top }, { x: at, y: bottom(plot) }, "value-line", {
+        ...connector,
+        color,
+        weight: STROKE.axis,
+      }),
+      breaks: true,
+    });
+    if (rule.label)
+      add(
+        "vl",
+        rule.label,
+        [centred({ x: at, y: plot.top - fs }, measure(rule.label, { size: fs }))],
+        "value-line-label",
+        color,
+      );
+  }
+  let cursor = right(plot) + values;
+  arrows.forEach((a, i) => {
+    const u = cursor + tracks[i]! / 2;
+    cursor += tracks[i]!;
+    const from = { x: u, y: y(a.i) },
+      to = { x: u, y: y(a.j) };
+    marks.push(
+      { ...line({ x: x(a.a), y: from.y }, from, "extension", connector), breaks: true },
+      { ...line({ x: x(a.b), y: to.y }, to, "extension", connector), breaks: true },
+      { ...line(from, to, "arrow", { color: COLORS.ink, weight: STROKE.axis, arrow: true }), breaks: true },
+    );
+    add("delta" + i, a.text, [centred({ x: u, y: (from.y + to.y) / 2 }, a.m)], "difference");
+  });
+  if (key.height) marks.push(...key.marks({ x: frame.left + pad, y: slots.at(-1)!.top }));
+  applyOverlays(
+    overlays,
+    slots,
+    {
+      plot,
+      frame,
+      fontSize: fs,
+      anchor(category, series) {
+        const i = cols.findIndex((c) => c.label === category);
+        if (i >= 0 && series === undefined) return { x: x(cols[i]!.end), y: y(i) };
+      },
+    },
+    marks,
+    specs,
+  );
+  const placed = place(specs, marks, frame, fs);
+  marks.push(...labelMarks(placed));
+  return { width: frame.width, height: frame.height, marks: breakUnder(marks, placed), dropped: placed.dropped };
+}
+
 /** A stacked waterfall as a scene: native stacked columns with a hidden base, connectors, arrows, placed labels. */
-export function waterfallScene(state: WaterfallState): Scene {
-  const L = layout(state);
+export function waterfallScene(state: WaterfallState, overlays: readonly Overlay[] = []): Scene {
+  if (state.orientation==="bar") return horizontalScene(state,overlays);
+  const L = layout(state, overlays);
   const marks = chartMarks(state, L);
   const arrows = arrowMarks(L);
   marks.push(...arrows.marks);
@@ -660,7 +821,17 @@ export function waterfallScene(state: WaterfallState): Scene {
     marks.push(...entries.marks);
     dropped.push(...entries.dropped);
   }
-  const placement = place([...labelSpecs(state, L), ...arrows.specs], marks, L.frame, L.fs);
+  const specs = [...labelSpecs(state, L), ...arrows.specs];
+  applyOverlays(overlays, L.slots, {
+    plot: L.plot, frame: L.frame, fontSize: L.fs,
+    anchor(category, series) {
+      const i = L.cols.findIndex(c => c.label === category);
+      const c = L.cols[i];
+      if (!c || series !== undefined) return;
+      return { x: L.bands.centre(i), y: L.s.map(c.end) };
+    },
+  }, marks, specs);
+  const placement = place(specs, marks, L.frame, L.fs);
   const isPill = (p: Placed) => arrows.pills.has(p.spec.id);
   const all = [...withPills(marks, placement.placed.filter(isPill), arrows.pills), ...labelMarks({ placed: placement.placed.filter((p) => !isPill(p)), dropped: [] })];
   return { width: state.widthPt, height: state.heightPt, marks: breakUnder(all, placement), dropped: [...dropped, ...placement.dropped] };
@@ -672,6 +843,16 @@ export function renderWaterfall(slide: Slide, state: WaterfallState): void {
 
 /** Where a universal connector can attach: the top and bottom corners of each column. */
 export function waterfallPoints(state: WaterfallState): ConnectPoint[] {
+  if(state.orientation==="bar"){
+    const {cols,box}=horizontalLayout(state);
+    return cols.flatMap((c,i)=>{
+      const r=box(i,c.lo,c.hi);
+      return ["top","bottom"].flatMap((edge,k)=>["a","b"].map((end,j)=>({
+        id:c.label+"|"+edge+"|"+end,label:c.label+" · "+(k?"left":"right")+" "+(j?"bottom":"top"),
+        x:k?r.left:right(r),y:j?bottom(r):r.top,
+      })));
+    });
+  }
   const L = layout(state);
   return L.cols.flatMap((c, i) => {
     const box = boxOf(L, i, c.lo, c.hi);

@@ -128,3 +128,6 @@ export {
   type DeckOptions,
   type SlideChromeOptions,
 } from "./deck.ts";
+export * from "./library.ts";
+export { emit as emitScene } from "./chart/emit.ts";
+export * from "./analytics-samples.ts";

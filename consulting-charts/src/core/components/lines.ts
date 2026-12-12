@@ -1,3 +1,7 @@
+import { DAY_MS, parseDay } from "../chart/scale.ts";
+import { planLayers, type LayerDefinition } from "../chart/layers.ts";
+import { annotations } from "./annotations.ts";
+import { overlayGuides } from "../chart/overlay.ts";
 import { isDark } from "../chart/theme.ts";
 import {
   type Candidate, type Disc, type Domain, type Dropped, type Guide, type LabelSpec, type Mark, type Measured, type Pt,
@@ -7,8 +11,7 @@ import {
   scale, sizesFor, spread, textMark,
   contains, shapeMeetsRect, shapesOf,
 } from "../chart/index.ts";
-import { type CagrArrowSpec, type StackedColumnState, layoutOf, orderedColumns } from "./column-state.ts";
-import type { LabelOverride } from "./labels.ts";
+import { type UnitFormat, type CagrArrowSpec, type StackedColumnState, layoutOf, orderedColumns } from "./column-state.ts";
 import type { NativeLineSeries } from "../chart/native.ts";
 import { cagrOf, cagrText, dataDecimals, fmtSignedPct, fmtVal, fontSizeOf } from "./shared.ts";
 
@@ -20,176 +23,8 @@ export {
   SeriesSpec,
   UnitFormat,
 } from "./column-state.ts";
-import type { ErrorBarSpec, PointLabels, SeriesSpec, UnitFormat } from "./column-state.ts";
-
-export const isLine = (s: SeriesSpec | undefined) => s?.type === "line";
-export const isNet = (s: SeriesSpec | undefined) => s?.type === "net";
-export const isTable = (s: SeriesSpec | undefined) => s?.type === "table";
-
-const NATIVE_MARKER = { none: "None", circle: "Circle", square: "Square", diamond: "Diamond", triangle: "Triangle" } as const;
-export const nativeMarker = (s: SeriesSpec) => NATIVE_MARKER[s.marker ?? "none"];
-
-/** Fills each interior null with the point on the straight line between its known neighbours. */
-export function bridgeGaps(pts: (Pt | null)[]): (Pt | null)[] {
-  return pts.map((p, i) => {
-    if (p) return p;
-    const a = pts.slice(0, i).findLastIndex((q) => q !== null);
-    const b = pts.findIndex((q, j) => j > i && q !== null);
-    if (a < 0 || b < 0) return null;
-    const [pa, pb] = [pts[a]!, pts[b]!];
-    const t = (i - a) / (b - a);
-    return { x: pa.x + (pb.x - pa.x) * t, y: pa.y + (pb.y - pa.y) * t };
-  });
-}
-
-/** A line-only chart's categories as ascending numbers, or null when any is not one. */
-export function numericCategories(o: { bar: boolean; order: number[]; columns: { label: string }[] }): number[] | null {
-  if (o.bar || o.order.length > 0 || o.columns.length < 2) return null;
-  const xs = o.columns.map((c) => (/^\s*-?\d+(\.\d+)?\s*$/.test(c.label) ? Number(c.label) : NaN));
-  return xs.every((x, i) => Number.isFinite(x) && (i === 0 || x > xs[i - 1]!)) ? xs : null;
-}
-
-/** The runs of consecutive points a polyline draws through. */
-const runs = (pts: (Pt | null)[]): Pt[][] =>
-  pts.reduce<Pt[][]>((out, p, i) => {
-    if (!p) return out;
-    if (i === 0 || !pts[i - 1]) out.push([]);
-    out[out.length - 1]!.push(p);
-    return out;
-  }, []);
-
-/** A series' drawn marks: its line (soft) and markers (hard), keyed so its own labels may touch them. */
-export function seriesMarks(s: SeriesSpec, si: number, pts: (Pt | null)[], drawLine: boolean): Mark[] {
-  const stroke = { color: s.color, weight: STROKE.series, ...(s.lineStyle === "dash" ? { dash: "dash" as const } : {}) };
-  const line: Mark[] =
-    drawLine && s.lineStyle !== "none"
-      ? runs(pts).filter((r) => r.length > 1).map((points) => ({ kind: "path", role: "series-line", key: "line:" + si, points, stroke }))
-      : [];
-  const shape = s.marker && s.marker !== "none" ? s.marker : null;
-  const markers: Mark[] = shape
-    ? pts.flatMap((at, ci) => (at ? [{ kind: "marker", role: "marker", key: si + ":" + ci, at, shape, size: OFFICE.lineMarkerSize, color: s.color } as Mark] : []))
-    : [];
-  return [...line, ...markers];
-}
-
-/** Error bars between two series at every category; a thin bar gets caps, a thick one is a football field bar. */
-export function errorBarMarks(series: SeriesSpec[], bars: ErrorBarSpec[], point: (si: number, ci: number) => Pt | null, n: number, across: boolean): Mark[] {
-  const index = (name: string) => series.findIndex((s) => s.name === name);
-  const cap = OFFICE.markerSize / 2;
-  return bars.flatMap((spec) => {
-    const [a, b] = [index(spec.from), index(spec.to)];
-    if (a < 0 || b < 0 || a === b) return [];
-    const stroke = { color: spec.color ?? COLORS.ink, weight: spec.weight ?? STROKE.axis };
-    return Array.from({ length: n }, (_x, ci) => [point(a, ci), point(b, ci)] as const).flatMap(([p, q]): Mark[] => {
-      if (!p || !q) return [];
-      const bar: Mark = { kind: "line", role: "error-bar", seg: [p, q], stroke };
-      // A thick one is a floating bar: drawn as a rect, so labels keep off all of it.
-      const w = stroke.weight;
-      if (w >= cap)
-        return [{ kind: "rect", role: "error-bar", fill: stroke.color, rect: across
-          ? rectAt(Math.min(p.x, q.x), p.y - w / 2, Math.abs(q.x - p.x), w)
-          : rectAt(p.x - w / 2, Math.min(p.y, q.y), w, Math.abs(q.y - p.y)) }];
-      const caps = [p, q].map((e): Mark => ({
-        kind: "line",
-        role: "error-bar",
-        seg: across ? [{ x: e.x, y: e.y - cap }, { x: e.x, y: e.y + cap }] : [{ x: e.x - cap, y: e.y }, { x: e.x + cap, y: e.y }],
-        stroke: { ...stroke, weight: Math.max(stroke.weight, STROKE.axis) },
-      }));
-      return [bar, ...caps];
-    });
-  });
-}
-
-/** Series a thin error bar spans stay unnamed and unlabelled. */
-export const spanned = (series: SeriesSpec[], bars: ErrorBarSpec[]) =>
-  new Set(bars.filter((b) => (b.weight ?? STROKE.axis) < OFFICE.markerSize / 2).flatMap((b) => [b.from, b.to]).map((n) => series.findIndex((s) => s.name === n)));
-
-/** Which categories a series labels. */
-export function labelled(mode: PointLabels | undefined, values: (number | null | undefined)[]): number[] {
-  const at = values.flatMap((v, ci) => (v == null ? [] : [ci]));
-  return mode === "all" ? at : mode === "last" ? at.slice(-1) : [];
-}
-
-/** Above, below, right, left: a line's value label prefers to sit over its point. */
-const LINE_DIRS: Pt[] = [{ x: 0, y: -1 }, { x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }];
-
-/** A point label on a line: beside its marker, else wherever the point solver finds room; the lines are soft obstacles. */
-function pointSpec(id: string, text: string, at: Pt, s: SeriesSpec, fs: number, bounds: Rect, color = COLORS.ink, first?: Pt, end = 0): LabelSpec {
-  const r = s.marker && s.marker !== "none" ? OFFICE.lineMarkerSize / 2 : STROKE.series / 2;
-  const disc: Disc = { ...at, r };
-  const shapes = labelShapes(text, { size: fs });
-  // A thick bar's end is labelled only outward, in the bar's own row; a thin one's anywhere around, outward first.
-  const dirs = first && end ? [first] : first ? [first, ...LINE_DIRS.filter((d) => d.x !== first.x || d.y !== first.y)] : LINE_DIRS;
-  const candidates = dirs
-    .flatMap((d) => around(disc, shapes, bounds, fs, [d]))
-    .filter((c) => !c.leader && contains(bounds, c.box));
-  return { id, text, key: id, role: "point-label", color, candidates, ...(end ? {} : { point: { at: disc, text: shapes[0]!, within: bounds } }) };
-}
-
-/** A label override applied to a spec: hidden drops it, a moved one is fixed at its offset (with a leader if asked). */
-function overridden(spec: LabelSpec, o: LabelOverride | undefined, anchor: Pt, recolor?: (box: Rect) => string | undefined): LabelSpec | null {
-  if (!o) return spec;
-  if (o.hidden) return null;
-  const home = spec.candidates[0];
-  if (!home || (!o.dx && !o.dy)) return spec;
-  const box = { ...home.box, left: home.box.left + (o.dx ?? 0), top: home.box.top + (o.dy ?? 0) };
-  const c = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-  const leader = o.leader ? ([anchor, { x: c.x, y: Math.abs(c.y - anchor.y) > box.height / 2 ? (c.y > anchor.y ? box.top : bottom(box)) : c.y }] as [Pt, Pt]) : undefined;
-  const color = recolor?.(box);
-  return { ...spec, fixed: { ...home, box, onOwn: true, ...(leader ? { leader } : {}), ...(color ? { color } : {}) } };
-}
-
-/** The lines' point labels, as each series asks, with the chart's label overrides applied. */
-export function lineLabelSpecs(o: {
-  state: StackedColumnState;
-  lines: number[];
-  point: (si: number, ci: number) => Pt | null;
-  unitOf: (si: number) => UnitFormat;
-  fs: number;
-  bounds: Rect;
-  skip?: (si: number, ci: number) => boolean;
-}): LabelSpec[] {
-  const { state } = o;
-  const cols = orderedColumns(state);
-  const spanSkip = spanned(state.series, state.errorBars ?? []);
-  // An error bar's end is labelled outward, away from its other end.
-  const index = (name: string) => state.series.findIndex((s) => s.name === name);
-  const partner = new Map((state.errorBars ?? []).flatMap((e) => [[index(e.from), index(e.to)], [index(e.to), index(e.from)]] as const));
-  // A thick bar's end is as wide as the bar: its labels keep half a bar's weight off the point.
-  const half = new Map((state.errorBars ?? []).flatMap((e) => {
-    const w = e.weight ?? STROKE.axis;
-    return w >= OFFICE.markerSize / 2 ? [[index(e.from), w / 2], [index(e.to), w / 2]] as const : [];
-  }));
-  const outward = (si: number, ci: number, at: Pt): Pt | undefined => {
-    const p = partner.has(si) ? o.point(partner.get(si)!, ci) : null;
-    if (!p) return undefined;
-    const [dx, dy] = [at.x - p.x, at.y - p.y];
-    return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || -1 };
-  };
-  // A label needs a mark: a marker, a line through the point, or an error bar ending there.
-  const drawn = (s: SeriesSpec, si: number, ci: number) =>
-    (s.marker !== undefined && s.marker !== "none") ||
-    (s.lineStyle !== "none" && (!!o.point(si, ci - 1) || !!o.point(si, ci + 1))) ||
-    (partner.has(si) && cols[ci]!.values[partner.get(si)!] != null);
-  return o.lines.flatMap((si) => {
-    const s = state.series[si]!;
-    if (spanSkip.has(si)) return [];
-    return labelled(s.labels, cols.map((c) => c.values[si])).flatMap((ci) => {
-      const at = o.point(si, ci);
-      if (!at || o.skip?.(si, ci) || !drawn(s, si, ci)) return [];
-      const ov = overrideFor(state.labels, s.name, cols[ci]!.label);
-      const spec = overridden(pointSpec(si + ":" + ci, formatted(cols[ci]!.values[si]!, o.unitOf(si), ov), at, s, o.fs, o.bounds, COLORS.ink, outward(si, ci, at), half.get(si)), ov, at);
-      return spec ? [spec] : [];
-    });
-  });
-}
-
-const overrideFor = (labels: LabelOverride[] | undefined, series: string, category: string) =>
-  labels?.find((o) => (o.on ?? "value") === "value" && o.series === series && o.category === category);
-
-const formatted = (v: number, unit: UnitFormat, o?: LabelOverride) =>
-  o?.text ?? fmtVal(v, o?.prefix ?? unit.prefix ?? "", o?.suffix ?? unit.suffix ?? "", o?.decimals ?? unit.decimals);
-
+import { formatted, isLine, isNet, isTable, labelled, lineLabelSpecs, numericCategories, overridden, overrideFor, prepareSeries, spanned } from "./series.ts";
+export * from "./series.ts";
 
 /** A line or area chart: no columns, upright. The column chart draws the rest. */
 /** A line or area chart's legend: as asked, else series names when there is more than one series. */
@@ -201,7 +36,7 @@ export const isLineChart = (s: StackedColumnState) =>
 type Band = { top: number; bot: number };
 
 /** A line or area chart as a scene: native series on a pinned plot, kernel axes, labels placed in one call. */
-export function lineScene(state: StackedColumnState): Scene {
+export function lineScene(state: StackedColumnState, extras: readonly LayerDefinition[] = []): Scene {
   const fs = fontSizeOf(state);
   const [W, H] = [state.widthPt, state.heightPt];
   const frame = rectAt(0, 0, W, H);
@@ -211,6 +46,7 @@ export function lineScene(state: StackedColumnState): Scene {
   const area = Boolean(state.area);
   const cols = orderedColumns(state);
   const n = cols.length;
+  const layers = planLayers(cols.map(c => c.label), false, frame, fs, [...annotations(state, false), ...extras]);
   const series = state.series;
   const areaIdx = area ? series.flatMap((s, i) => (isLine(s) || isNet(s) || isTable(s) ? [] : [i])) : [];
   // Only areas take shares: lines alone keep their values.
@@ -218,9 +54,10 @@ export function lineScene(state: StackedColumnState): Scene {
   // Bottom of the stack first: the first row goes on top unless the order is reversed.
   const stack = state.segmentOrder === "reverse" ? areaIdx : [...areaIdx].reverse();
   const lines = series.flatMap((s, i) => (isLine(s) ? [i] : []));
-  const onSec = (si: number) => is100 || (series[si]!.axis === "secondary" && state.secondaryAxis !== false);
-  const secLines = lines.filter(onSec);
-  const priLines = lines.filter((si) => !onSec(si));
+  const traces = prepareSeries(state, cols, lines, is100);
+  const { onSec } = traces;
+  const primaryValues = [...traces.primary, ...layers.primary];
+  const secondaryValues = [...traces.secondary, ...layers.secondary];
   const legendPos = lineLegend(state);
 
   // Values as plotted: an area's share of its category on a 100% chart, never below zero; a line's own value.
@@ -242,7 +79,7 @@ export function lineScene(state: StackedColumnState): Scene {
   const arrowsWith = (plot: Rect, yv: (si: number, v: number) => number) =>
     is100 ? [] : cagrArrows(state, cols, xs(plot), area ? (ci) => yv(-1, totals[ci]!) : null, lines, yv, fs);
   const unit = { prefix: state.unitPrefix ?? "", suffix: state.unitSuffix ?? "", decimals: state.decimals ?? dataDecimals(cols.flatMap((c) => c.values)) };
-  const unit2 = { ...state.secondaryUnit, decimals: state.secondaryUnit?.decimals ?? dataDecimals(secLines.flatMap((si) => cols.map((c) => c.values[si]))) };
+  const unit2 = { ...state.secondaryUnit, decimals: state.secondaryUnit?.decimals ?? dataDecimals(secondaryValues) };
   const pct = (v: number, decimals = 0) => fmtVal(v * 100, "", "%", decimals);
   const tickFmt = (u: UnitFormat, percent: boolean) => (v: number, s: Scale) =>
     percent ? pct(v, Math.max(0, s.decimals - 2)) : fmtVal(v, u.prefix ?? "", u.suffix ?? "", s.decimals);
@@ -252,10 +89,9 @@ export function lineScene(state: StackedColumnState): Scene {
   const breakGap = em(fs, SPACE.breakGap);
   // Domains: the most ticks whose labels keep a line of space between them.
   const space = em(fs, SPACE.tickSpace);
-  const values = (idx: number[]) => idx.flatMap((si) => cols.flatMap((c) => (c.values[si] == null ? [] : [c.values[si]!])));
   const domainFor = (plot: Rect, primary: boolean): Domain => {
     const len = plot.height;
-    const vs = primary ? [...(area ? totals : []), ...values(priLines)] : values(secLines);
+    const vs = primary ? [...(area ? totals : []), ...primaryValues] : secondaryValues;
     let [lo, hi] = vs.length ? [Math.min(...vs), Math.max(...vs)] : [0, 1];
     // An area fills down to the axis, so its axis starts at zero.
     if (primary && area) lo = Math.min(lo, 0);
@@ -287,7 +123,7 @@ export function lineScene(state: StackedColumnState): Scene {
     const key = [plot.top, plot.height].join();
     if (cache?.key !== key) {
       const [r0, r1] = [bottom(plot), plot.top];
-      const y2 = secLines.length || (is100 && lines.length) ? scale(domainFor(plot, false), r0, r1) : null;
+      const y2 = secondaryValues.length || lines.some(onSec) ? scale(domainFor(plot, false), r0, r1) : null;
       cache = { key, y: scale(domainFor(plot, true), r0, r1), y2 };
     }
     return cache;
@@ -298,7 +134,7 @@ export function lineScene(state: StackedColumnState): Scene {
   };
 
   // Categories: an area runs edge to edge, lines sit mid-slot; numbers (years) are spaced by value.
-  const numeric = area ? null : numericCategories({ bar: false, order: [], columns: cols });
+  const numeric = state.dateAxis ? cols.map(c=>(parseDay(c.label)-parseDay(cols[0]!.label))/DAY_MS) : area ? null : numericCategories({ bar: false, order: [], columns: cols });
   const xs = (plot: Rect) =>
     cols.map((_c, i) => {
       if (area) return n > 1 ? plot.left + (i * plot.width) / (n - 1) : plot.left + plot.width / 2;
@@ -367,14 +203,14 @@ export function lineScene(state: StackedColumnState): Scene {
     legendPos === "top" || legendPos === "bottom"
       ? { side: legendPos, layer: 2, size: () => flowLegend.height + gap }
       : { side: "right", layer: 2, size: () => (legendPos === "right" ? gap + colLegend.width : 0) };
-  const guides: Guide[] = [
+  const guides = overlayGuides([layers], [
     xAxis.guide,
     ...(showAxis ? [yAxis.guide] : []),
     ...(hasSec ? [y2Axis.guide] : []),
     nameGuide,
     { side: "top", size: (p) => titleDrop(p) + (title ? title.height + pad : 0) },
     legendGuide,
-  ];
+  ]);
   const docked = dock(frame, guides, pad);
   const slotOf = (g: Guide) => docked.slots[guides.indexOf(g)]!;
   const plot = docked.plot;
@@ -388,29 +224,27 @@ export function lineScene(state: StackedColumnState): Scene {
       marks.push({ kind: "line", role: "gridline", seg: [{ x: plot.left, y: y.map(v) }, { x: right(plot), y: y.map(v) }], stroke: { color: COLORS.grid, weight: STROKE.grid } });
 
   // The native chart and what it draws: each area's top edge (soft) and each line with its markers.
-  const pointOf = (si: number, ci: number) => (raw(si, ci) == null ? null : { x: x[ci]!, y: yOf(plot, si, raw(si, ci)!) });
+  const trace = traces.layout({
+    primary: y, secondary: y2, project: (ci, py) => ({ x: x[ci]!, y: py }),
+    nativeValue: v => y.log ? v : y.t(v),
+  });
   // As PowerPoint draws them: the plot clips a stack over a fixed axis top.
   const edgeY = (si: number, ci: number, which: keyof Band) => Math.max(plot.top, Math.min(bottom(plot), y.map(bands[ci]![si]![which])));
-  const linePts = lines.map((si) => (state.interpolate ? bridgeGaps : (p: (Pt | null)[]) => p)(cols.map((_c, ci) => pointOf(si, ci))));
   const drawn: Mark[] = [
     ...stack.map((si): Mark => {
       const edge = (k: keyof Band) => x.map((px, ci) => ({ x: px, y: edgeY(si, ci, k) }));
       return { kind: "path", role: "area", key: "area:" + si, obstacle: "hard", fill: series[si]!.color, points: [...edge("top"), ...edge("bot").reverse()] };
     }),
-    ...lines.flatMap((si, k) => seriesMarks(series[si]!, si, linePts[k]!, true)),
+    ...trace.marks,
   ];
-  // The native chart plots a cut axis's values in its unbroken (t) space; a log axis is native.
-  const plotT = (v: number) => (y.log ? v : y.t(v));
   const nativeSeries: NativeLineSeries[] = [
     ...stack.map((si) => ({ name: series[si]!.name, values: cols.map((_c, ci) => plotted(si, ci)), color: series[si]!.color, area: true })),
-    ...lines.map((si) => {
-      const [s, sec] = [series[si]!, onSec(si) && !!y2];
-      const values = cols.map((c) => (c.values[si] == null ? null : sec ? c.values[si]! : plotT(c.values[si]!)));
-      const look = { marker: nativeMarker(s), markerSize: OFFICE.lineMarkerSize, dash: s.lineStyle === "dash", smooth: s.smooth };
-      return { name: s.name, values, color: s.color, secondary: sec, weight: s.lineStyle === "none" ? 0 : STROKE.series, ...look };
-    }),
+    ...trace.native,
   ];
   const ends = (s: Scale): [number, number] => [s.log ? s.min : s.t(s.min), s.log ? s.max : s.t(s.max)];
+  const { intervals } = trace;
+  // Native plot backgrounds are transparent. Put point estimates over their intervals.
+  if (!area) marks.push(...intervals);
   marks.push({
     kind: "native",
     role: "chart",
@@ -462,7 +296,7 @@ export function lineScene(state: StackedColumnState): Scene {
     const left = ySide === "left" ? frame.left : W - title.width;
     marks.push(textMark(title, { x: left, y: plot.top - titleDrop(plot) - pad - title.height }, 0, 0, { color: COLORS.ink, align: ySide === "left" ? "left" : "right" }, "axis-title", "axis-title"));
   }
-  marks.push(...errorBarMarks(series, state.errorBars ?? [], (si, ci) => pointOf(si, ci), n, false));
+  if (area) marks.push(...intervals);
 
   // Legend.
   const legendSlot = slotOf(legendGuide);
@@ -489,21 +323,23 @@ export function lineScene(state: StackedColumnState): Scene {
     marks.push(...a.marks);
     specs.push(...a.labels);
   }
-  if (state.valueLine && state.valueLine.value >= y.min && state.valueLine.value <= y.max) {
-    const vl = state.valueLine;
-    const at = y.map(vl.value);
-    marks.push({ kind: "line", role: "value-line", key: "value-line", breaks: true, seg: [{ x: plot.left, y: at }, { x: right(plot), y: at }], stroke: { color: vl.color ?? COLORS.ink, weight: STROKE.axis, dash: "dash" } });
-    if (vl.label) {
-      const m = measure(vl.label, { size: fs });
-      const box = (top: number): Candidate => ({ box: rectAt(right(plot) - m.width, top, m.width, m.height), text: m, align: "right", cost: 0 });
-      specs.push({ id: "value-line", text: vl.label, key: "value-line", color: vl.color ?? COLORS.ink, candidates: [box(at - pad - m.height), { ...box(at + pad), cost: pad }] });
-    }
-  }
+  const extra = layers.layout({
+    plot, primary: y, secondary: y2, centre: i => x[i]!,
+    anchor(category, name) {
+      const ci = cols.findIndex(c => c.label === category);
+      const si = series.findIndex(s => s.name === name);
+      if (ci < 0 || si < 0 || raw(si, ci) == null) return;
+      if (stack.includes(si)) return { x: x[ci]!, y: edgeY(si, ci, "top") };
+      return trace.anchor(si, ci);
+    },
+  }, docked.slots);
+  marks.push(...extra.marks);
+  specs.push(...extra.labels);
   const nameSlot = slotOf(nameGuide);
   if (named.length) {
     const anchor = (si: number) => {
       if (!isLine(series[si])) return (edgeY(si, n - 1, "top") + edgeY(si, n - 1, "bot")) / 2;
-      const last = linePts[lines.indexOf(si)]!.findLast((p) => p !== null);
+      const last = trace.points.get(si)!.findLast((p) => p !== null);
       return last?.y ?? null;
     };
     const rows = named.flatMap((si) => {
@@ -598,14 +434,14 @@ export function lineScene(state: StackedColumnState): Scene {
     });
   specs.push(...lineLabelSpecs({
     state, lines, fs, bounds: frame,
-    point: (si, ci) => linePts[lines.indexOf(si)]![ci] ?? null,
+    point: (si, ci) => trace.points.get(si)![ci] ?? null,
     unitOf: (si) => (onSec(si) && y2 ? unit2 : unit),
     skip: (si, ci) => lastLabel.get(si)?.ci === ci,
   }));
 
   const placed = place([...catSpecs, ...specs], [...marks.flatMap((m) => (m.kind === "native" ? m.drawn : [m]))], frame, fs);
   marks.push(...labelMarks(placed));
-  return { width: W, height: H, marks: breakUnder(marks, placed), dropped: [...dropped, ...placed.dropped] };
+  return { width: W, height: H, marks: breakUnder(marks, placed), dropped: [...dropped, ...extra.dropped, ...placed.dropped] };
 }
 
 /** The numeric x range a native XY chart pins so its points land on the scene's positions. */

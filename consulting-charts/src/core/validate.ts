@@ -1,3 +1,4 @@
+import { dayIso, parseDay } from "./chart/scale.ts";
 import type * as z from "zod";
 import { isLocale } from "./chart/intl.ts";
 import { badAnchors } from "./components/gantt-anchors.ts";
@@ -213,6 +214,10 @@ function ganttToday({ rangeStart: start, rangeEnd: end, today }: SpecState<"gant
   ];
 }
 
+function matrixChecks(st: { rows: { values: number[]; label: string }[]; columns: string[] }): Found {
+  return st.rows.map((r) => r.values.length === st.columns.length || "Expected one value per column in " + r.label);
+}
+
 /** Each kind's rules. */
 const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
   stackedColumn(st) {
@@ -228,8 +233,31 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
     ]);
     return [
       ...seriesColumns("stackedColumn", st.series, st.columns),
+      !st.dateAxis ||
+        ((!st.categoryOrder || st.categoryOrder === "sheet") &&
+          !st.area &&
+          st.orientation !== "bar" &&
+          st.series.every((s) => s.type === "line") &&
+          labels.length >= 2 &&
+          labels.every(
+            (l, i) => Number.isFinite(parseDay(l)) && dayIso(parseDay(l)) === l && (!i || l > labels[i - 1]!),
+          )) ||
+        "dateAxis requires a vertical line chart with at least two strictly increasing YYYY-MM-DD dates.",
+      ...(st.averageLines ?? []).flatMap((a) =>
+        [
+          !a.weightBy ||
+            (st.columns.every((c) => (c.values[names.indexOf(a.weightBy!)] ?? 0) >= 0) &&
+              st.columns.some((c) => (c.values[names.indexOf(a.weightBy!)] ?? 0) > 0)),
+          a.series ? names.includes(a.series) : st.series.some((s) => !s.type || s.type === "column"),
+          !a.weightBy || names.includes(a.weightBy),
+        ].every(Boolean)
+          ? []
+          : ["An average needs a known series (or column totals) and valid weights."],
+      ),
       ...breakOk("stackedColumn", st.valueBreak),
-      st.secondaryAxisMin === undefined || st.secondaryAxisMax === undefined || st.secondaryAxisMin < st.secondaryAxisMax ||
+      st.secondaryAxisMin === undefined ||
+        st.secondaryAxisMax === undefined ||
+        st.secondaryAxisMin < st.secondaryAxisMax ||
         "stackedColumn secondaryAxisMin must be below secondaryAxisMax.",
       ...arrows,
       ...(arrows.length ? [SPREAD_HINT] : []),
@@ -246,7 +274,17 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
     const steps = st.columns.flatMap((c) => (c.kind === "step" ? [c] : []));
     return [
       ...seriesColumns("waterfall", st.series, steps),
+      !st.reverseRows || st.orientation === "bar" || "reverseRows requires horizontal bars.",
       ...breakOk("waterfall", st.valueBreak),
+      st.orientation !== "bar" ||
+        !(
+          st.cagrArrows?.length ||
+          st.valueBreak ||
+          st.categoryBreaks?.length ||
+          st.seriesLabels ||
+          st.labels?.length
+        ) ||
+        "Horizontal waterfalls support difference arrows and reference lines. Use vertical columns for CAGR, axis breaks and label overrides.",
       ...(st.arrows ?? []).flatMap((a, i) => ends(`waterfall arrows[${i}]`, a, labels)),
       ...(st.cagrArrows ?? []).flatMap((a, i) => ends(`waterfall cagrArrows[${i}]`, a, labels)),
       ...labelRefs("waterfall", st.labels, names, labels),
@@ -258,14 +296,12 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
     const names = st.series.map((s) => s.name);
     return [
       ...seriesColumns("mekko", st.series, st.columns),
+      st.axis === "unit" || !(st.axisMax || st.average) || "Mekko averages and axisMax require a unit axis.",
       ...(o?.series ?? []).flatMap((s) => ref("mekko other series", s, names)),
       ...(o?.columns ?? [])
         .filter((c) => !Number.isInteger(c) || c < 0 || c >= n)
         .map((c) => `mekko other column ${c} is not a column index (0 to ${n - 1}).`),
-      !o ||
-        Boolean(o.series?.length) ||
-        o.cutoff !== undefined ||
-        "mekko other needs series to move or a cutoff.",
+      !o || Boolean(o.series?.length) || o.cutoff !== undefined || "mekko other needs series to move or a cutoff.",
     ];
   },
   gantt(st) {
@@ -282,23 +318,18 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
     return [
       ...st.rows.flatMap((r, i) => {
         const row = `gantt row "${r.task || i}"`;
-        const items = (r.items ?? []).flatMap((it, j) =>
-          ganttItem(it, `${row} items[${j}]`, r.task),
-        );
+        const items = (r.items ?? []).flatMap((it, j) => ganttItem(it, `${row} items[${j}]`, r.task));
         return [...ganttItem(r, row, r.task), ...items];
       }),
       ...date("gantt rangeStart", start),
       ...date("gantt rangeEnd", end),
       inOrder(start, end) || "gantt rangeEnd must be after rangeStart.",
       ...date("gantt today", st.today || undefined),
-      ...(st.shading ?? []).flatMap((s, i) =>
-        [s.start, s.end].flatMap((d) => date(`gantt shading[${i}] date`, d)),
-      ),
+      ...(st.shading ?? []).flatMap((s, i) => [s.start, s.end].flatMap((d) => date(`gantt shading[${i}] date`, d))),
       ...(st.dateLines ?? []).flatMap((l, i) => date(`gantt dateLines[${i}].date`, l.date)),
       ...(st.ownerBrackets ?? []).flatMap(bracket),
       ...badAnchors(st.rows).map(
-        (b) =>
-          `gantt ${b} names no item: use "row:N:K|start" or "|end", or a task name only one row has.`,
+        (b) => `gantt ${b} names no item: use "row:N:K|start" or "|end", or a task name only one row has.`,
       ),
     ];
   },
@@ -334,20 +365,23 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
       ...(st.legendHidden ?? []).flatMap((n, i) => group(`bubble legendHidden[${i}]`, n)),
     ];
   },
-  sankey: (st) =>
-    st.links.map((l) => l.source !== l.target || `Sankey link cannot self-loop on "${l.source}".`),
+  sankey: (st) => st.links.map((l) => l.source !== l.target || `Sankey link cannot self-loop on "${l.source}".`),
   table(st) {
     const n = st.columns.length;
     const headers = st.columns.map((c) => c.header);
     return [
-      ...st.rows.map(
-        (r) => r.length <= n || `Table row "${String(r[0])}" has ${r.length} cells for ${n} columns.`,
-      ),
+      ...st.rows.map((r) => r.length <= n || `Table row "${String(r[0])}" has ${r.length} cells for ${n} columns.`),
       ...(st.groups ?? []).flatMap((g) => ends(`table group "${g.label}"`, g, headers)),
       ...st.rows.flatMap((r, ri) =>
         r.flatMap((v, ci) =>
-          ci < n && resolveKind(st as TableState, ri, ci) === "rating" && v !== null && String(v).trim() !== "" && !ratingOf(v)
-            ? [`table rating in row "${String(r[0])}", column "${st.columns[ci]!.header}" is ${show(v)}: ${useOneOf(v, RATINGS)}`]
+          ci < n &&
+          resolveKind(st as TableState, ri, ci) === "rating" &&
+          v !== null &&
+          String(v).trim() !== "" &&
+          !ratingOf(v)
+            ? [
+                `table rating in row "${String(r[0])}", column "${st.columns[ci]!.header}" is ${show(v)}: ${useOneOf(v, RATINGS)}`,
+              ]
             : [],
         ),
       ),
@@ -361,7 +395,9 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
       ...(st.highlight ?? []).map(
         (n) => names.includes(n) || `logoWall highlight ${show(n)} is not a logo on the wall.${didYouMean(n, names)}`,
       ),
-      st.perRow === undefined || (Number.isInteger(st.perRow) && st.perRow >= 1) || `logoWall perRow is ${show(st.perRow)}; use a whole number of at least 1.`,
+      st.perRow === undefined ||
+        (Number.isInteger(st.perRow) && st.perRow >= 1) ||
+        `logoWall perRow is ${show(st.perRow)}; use a whole number of at least 1.`,
     ];
   },
   agenda(st) {
@@ -379,7 +415,11 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
       ...(st.groups ?? []).flatMap((g) => ends(`processFlow group "${g.label}"`, g, labels)),
       ...(st.cells ?? []).flatMap((c) => ends(`processFlow text box in "${c.row}"`, c, labels)),
       ...(st.rowGroups ?? []).flatMap((g) =>
-        ends(`processFlow rowGroup "${g.label}"`, g, (st.rows ?? []).map((r) => r.title)),
+        ends(
+          `processFlow rowGroup "${g.label}"`,
+          g,
+          (st.rows ?? []).map((r) => r.title),
+        ),
       ),
     ];
   },
@@ -391,12 +431,22 @@ const CHECKS: { [K in SpecKind]: (state: SpecState<K>) => Found } = {
       ...ref("pie pulled slice", pulled, labels),
     ];
   },
+  heatmap: (st) => [...matrixChecks(st), !st.domain || st.domain[0] < st.domain[1] || "Heatmap domain must increase."],
+  bump: matrixChecks,
+  smallMultiples: matrixChecks,
+  boxPlot: () => [],
+  treemap: (st) => [st.items.some((i) => i.value > 0) || "Treemap needs a positive value."],
+  funnel: (st) => [st.items.some((i) => i.value > 0) || "Funnel needs a positive value."],
   symbol: () => [],
 };
 
 /** Specs that render but probably not as meant. */
 const WARNINGS: { [K in SpecKind]?: (state: SpecState<K>) => Found } = {
-  stackedColumn: (st) => dupLabels("stackedColumn", st.columns),
+  stackedColumn: (st) => [
+    ...dupLabels("stackedColumn", st.columns),
+    st.orientation !== "bar" || !st.series.some((s) => s.type === "table") ||
+      "Horizontal bars do not display table series.",
+  ],
   waterfall: (st) => dupLabels("waterfall", st.columns),
   mekko: (st) => [
     st.axis === "unit" ||

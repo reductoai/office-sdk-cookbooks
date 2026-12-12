@@ -4,9 +4,10 @@ Best for: Time-series evolution, revenue mix, side-by-side comparisons (clustere
 
 What it can show:
 
-- series[].type: column | line; axis: primary | secondary; marker; smooth; lineStyle; labels
+- series[].type: column | line | net | table; axis: primary | secondary; marker; smooth; lineStyle; labels
 - errorBars: [{ from, to, weight }] between two series
 - orientation: column | bar
+- dateAxis projects ISO dates by elapsed time on lines. averageLines recompute on edits and accept series and weightBy.
 - area: true draws the stacked or 100% layout as areas
 - layout: stacked | 100% | clustered
 - categoryOrder: sheet | reverse | descending | ascending
@@ -29,6 +30,25 @@ The spec is `{ kind: "stackedColumn", state }`. `state` takes the fields of `Sta
 const ValueLine = z.strictObject({
   value: z.number(),
   label: z.string().optional(),
+  color: z.string().optional(),
+});
+
+const ReferenceLine = ValueLine.extend({
+  axis: z.enum(["primary", "secondary"]).optional(),
+  extend: z.boolean().optional(),
+});
+
+const AverageLine = z.strictObject({
+  series: z.string().min(1).optional(),
+  weightBy: z.string().min(1).optional(),
+  label: z.string().optional(),
+  color: z.string().optional(),
+});
+
+const Callout = z.strictObject({
+  category: z.string().regex(/\S/),
+  series: z.string().regex(/\S/),
+  text: z.string().regex(/\S/),
   color: z.string().optional(),
 });
 
@@ -78,6 +98,8 @@ const ErrorBarSpec = z.strictObject({
   to: z.string(),
   color: z.string().optional(),
   weight: z.number().optional(),
+  /** False draws a plain dumbbell connector and keeps both series in the legend. */
+  caps: z.boolean().optional(),
 });
 
 const StackedColumnCategory = z.strictObject({
@@ -185,7 +207,12 @@ const StackedColumnState = z.strictObject({
   secondaryAxisMax: z.number().optional(),
   cagrArrows: z.array(CagrArrowSpec),
   diffArrows: z.array(LevelDiffArrowSpec),
-  valueLine: ValueLine.nullable().optional(),
+  valueLine: ReferenceLine.nullable().optional(),
+  averageLines: z.array(AverageLine).optional(),
+  /** Strictly increasing ISO dates projected by elapsed time on a line chart. */
+  dateAxis: z.boolean().optional(),
+  referenceLines: z.array(ReferenceLine).optional(),
+  callouts: z.array(Callout).optional(),
   /** Value axis break: the range from..to is cut out of every bar that crosses it (not in 100% charts). */
   valueBreak: ValueBreak.nullable().optional(),
   /** Interpolate: a line runs straight across a blank cell instead of breaking. */

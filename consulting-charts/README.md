@@ -2,6 +2,10 @@
 
 A Svelte 5 PowerPoint studio built on `@reductoai/pptx`, `@reductoai/pptx-editor`, `@reductoai/xlsx`, and `@reductoai/xlsx-editor`, with a library of consulting-style charts (waterfall, Marimekko, Sankey, Gantt, ...) and an embedded Excel datasheet.
 
+## Chart library
+
+Run `pnpm build:lib` to build the local ESM package in `out/lib`. Run `pnpm examples:lib` to create `out/previews/charts.pptx` and 20 SVG previews. The [Office.js example](examples/officejs.ts) combines [chart specs](examples/charts.ts) with PowerPoint text and shapes on 19 slides. It uses the SDK license from `REDUCTO_API_KEY` or `~/.reducto/config.yaml`. For SVG alone, run `pnpm examples:svg`. The [library guide](docs/library.md) covers layer composition, overlays, SVG and PowerPoint. The package build checks that only the PowerPoint entry imports the Office SDK.
+
 ## Run
 
 Set `REDUCTO_NPM_TOKEN` and `REDUCTO_API_KEY` (see the [root README](../README.md#keys) for where to get them):

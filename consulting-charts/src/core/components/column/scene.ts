@@ -1,3 +1,6 @@
+import { planLayers, type LayerDefinition } from "../../chart/layers.ts";
+import { annotations } from "../annotations.ts";
+import { overlayGuides } from "../../chart/overlay.ts";
 // The column family as a scene: stacked, clustered and 100% columns or bars on a band scale.
 import {
   type Domain, type Placed, type Dropped, type Guide, type LabelSpec, type Mark, type Pt, type Rect, type Reach,
@@ -5,13 +8,13 @@ import {
   fitEntries, fitSpan, fitTicks, breakUnder, labelMarks, legend, line, lineHeight, lineWidth, linear,
   measure, place, rectAt, right, scale, sizesFor, textMark, dock, MAX_ROUNDS, OFFICE, log, broken,
 } from "../../chart/index.ts";
-import { type UnitFormat, bridgeGaps, errorBarMarks, labelled, lineLabelSpecs, nativeMarker, seriesMarks, spanned } from "../lines.ts";
+import { type UnitFormat, labelled, lineLabelSpecs, prepareSeries, spanned } from "../lines.ts";
 import { type Top, arrowMarks, arrowReaches, columnArrows } from "./arrows.ts";
 import { arrowMark, categoryBreakMarks, cutMarks, withPills } from "./decor.ts";
 import type { StackedColumnState } from "../column-state.ts";
 import { findOverride } from "../labels.ts";
 import { type Laid, orient, segKey } from "./frame.ts";
-import { labelTexts, nameSpecs, segmentSpecs, seriesNames, totalSpecs, turnedCategories, valueLine } from "./labels.ts";
+import { labelTexts, nameSpecs, segmentSpecs, seriesNames, totalSpecs, turnedCategories } from "./labels.ts";
 import { dataTable } from "./table.ts";
 import { isDark } from "../../chart/theme.ts";
 import { contains } from "../../chart/geom.ts";
@@ -22,7 +25,7 @@ import { type Seg, columnData, legendOf } from "./data.ts";
 type End = { ci: number; v: number; dir: 1 | -1; ext: number };
 
 /** The chart laid out: its scene, and the geometry connectors attach to. */
-export function columnLayout(state: StackedColumnState) {
+export function columnLayout(state: StackedColumnState, extras: readonly LayerDefinition[] = []) {
   const D = columnData(state);
   const { cols, bar } = D;
   const O = orient(bar);
@@ -32,6 +35,7 @@ export function columnLayout(state: StackedColumnState) {
   const gap = em(fs, SPACE.gap);
   const [W, H] = [state.widthPt, state.heightPt];
   const frame = rectAt(0, 0, W, H);
+  const layers = planLayers(cols.map(c => c.label), bar, frame, fs, [...annotations(state, true), ...extras]);
   const sideMax = (W * (1 - SPACE.plotShare)) / 2;
   const n = Math.max(1, cols.length);
   const g = state.gapWidth == null ? null : Math.max(0, state.gapWidth) / 100;
@@ -70,12 +74,12 @@ export function columnLayout(state: StackedColumnState) {
 
   // The value domains. Bars stand on zero (a dragged axis end only lengthens the axis); lines on the secondary axis,
   // and every line of a 100% chart, get their own.
-  const onSec = (si: number) => D.is100 || (D.series[si]!.axis === "secondary" && state.secondaryAxis !== false);
-  const lineVals = (sec: boolean) =>
-    D.lines.filter((si) => onSec(si) === sec).flatMap((si) => D.cats.flatMap((c) => (c.values[si] == null ? [] : [c.values[si]!])));
+  const traces = prepareSeries(state, D.cats, D.lines, D.is100);
+  const { onSec } = traces;
+  const primary = [...traces.primary, ...layers.primary];
   const hasBars = D.barIdx.length > 0;
   const netVals = D.nets.flatMap((si) => D.cats.flatMap((c) => (c.values[si] == null ? [] : [c.values[si]!])));
-  const priVals = [...(hasBars ? cols.flatMap((c) => [c.lo, c.hi]) : []), ...lineVals(false), ...netVals];
+  const priVals = [...(hasBars ? cols.flatMap((c) => [c.lo, c.hi]) : []), ...primary, ...netVals];
   // What stands at each column for an arrow to clear: bar ends, their outward labels, points and net levels.
   const arrows = columnArrows(D, fs, bar, inner);
   const barHalf = (1 - inner) / 2;
@@ -94,14 +98,15 @@ export function columnLayout(state: StackedColumnState) {
   const lo = priVals.length ? Math.min(...priVals) : 0;
   const hi = Math.max(lo + EPS, state.axisMax ?? lo, ...priVals);
   // Stacks do not add on a log axis, so only a cluster or a single series gets one.
-  const isLog = !!state.logScale && !D.is100 && (D.clustered || D.order.length < 2) && cols.every((c) => c.segs.every((sg) => sg.value > 0)) && lineVals(false).every((v) => v > 0) && hi > 0;
-  const logLo = Math.min(hi, ...cols.flatMap((c) => c.segs.map((sg) => sg.hi)), ...lineVals(false));
+  const isLog = !!state.logScale && !D.is100 && (D.clustered || D.order.length < 2) && cols.every((c) => c.segs.every((sg) => sg.value > 0)) && primary.every((v) => v > 0) && hi > 0;
+  const logLo = Math.min(hi, ...cols.flatMap((c) => c.segs.map((sg) => sg.hi)), ...primary);
   const cut = state.valueBreak;
   const cutOk = !isLog && !D.is100 && !!cut && cut.to > cut.from && cut.from >= Math.max(0, lo) && cut.to < hi;
   // Two value axes show when lines have their own: one alone would leave the other scale unread.
-  const showAxis = state.valueAxis ?? (!hasBars || lineVals(true).length > 0);
+  const v2 = [...traces.secondary, ...layers.secondary];
+  const showAxis = state.valueAxis ?? (!hasBars || v2.length > 0);
   const ticked = showAxis || !!state.gridlines;
-  const unit2: UnitFormat = { ...state.secondaryUnit, decimals: state.secondaryUnit?.decimals ?? dataDecimals(lineVals(true)) };
+  const unit2: UnitFormat = { ...state.secondaryUnit, decimals: state.secondaryUnit?.decimals ?? dataDecimals(v2) };
   const tickText = (v: number, d: Domain) =>
     D.is100 ? fmtVal(v * 100, "", "%", Math.max(0, d.decimals - 2)) : fmtVal(v, state.unitPrefix ?? "", state.unitSuffix ?? "", d.decimals);
   const tickText2 = (v: number, d: Domain) => fmtVal(v, unit2.prefix ?? "", unit2.suffix ?? "", d.decimals);
@@ -124,7 +129,7 @@ export function columnLayout(state: StackedColumnState) {
         : cutOk
           ? { ...make(len)(1), min: lo, max: hi }
           : { min: lo, max: hi, ticks: [], decimals: 0, t: (v) => v };
-  const v2 = lineVals(true);
+
   const hi2 = Math.max(state.secondaryAxisMax ?? -Infinity, ...v2);
   const domain2 = (len: number): Domain | null =>
     v2.length ? fitTicks((k) => linear(Math.min(...v2), hi2, k, { zero: true, min: state.secondaryAxisMin, max: state.secondaryAxisMax == null ? undefined : hi2 }), len, extentOf(tickText2), space) : null;
@@ -192,7 +197,7 @@ export function columnLayout(state: StackedColumnState) {
   const legendPos = legendOf(state).at;
   const visual = !bar && !D.clustered ? [...D.order].reverse() : D.order;
   const unnamed = spanned(D.series, state.errorBars ?? []);
-  const items = [...visual, ...D.lines.filter((si) => !unnamed.has(si))].map((si) => ({ text: D.series[si]!.name, color: D.series[si]!.color, swatch: "square" as const }));
+  const items = [...visual, ...D.lines.filter((si) => !unnamed.has(si)), ...D.nets].map((si) => ({ text: D.series[si]!.name, color: D.series[si]!.color, swatch: "square" as const }));
   const key = legendPos === "right" ? legend(items, fs, sideMax - gap) : legend(items, fs, W, true);
   const sn = seriesNames(D, state, legendPos === "series", fs, bar ? W : sideMax);
   const table = dataTable(D, fs, sideMax);
@@ -207,7 +212,7 @@ export function columnLayout(state: StackedColumnState) {
   const snGuide: Guide = bar
     ? { side: "top", layer: 1, size: sn.size }
     : { side: "right", layer: 1, size: () => Math.max(hundredW, sn.size()) };
-  const guides: Guide[] = [
+  const builtins: Guide[] = [
     categories.guide,
     ...(showAxis ? [valueAxis.guide] : []),
     ...(hasSec ? [secondAxis.guide] : []),
@@ -215,10 +220,10 @@ export function columnLayout(state: StackedColumnState) {
     snGuide,
     legendPos === "right"
       ? { side: "right", layer: 1, size: () => gap + key.width }
-      : { side: legendPos === "bottom" ? "bottom" : "top", layer: 1, size: (p) => (keyOnTop ? key.height + gap + overTop(p) : legendPos === "bottom" ? key.height + gap : 0) },
+      : { side: legendPos === "bottom" ? "bottom" : "top", layer: legendPos === "bottom" && D.tables.length ? 2 : 1, size: (p) => (keyOnTop ? key.height + gap + overTop(p) : legendPos === "bottom" ? key.height + gap : 0) },
   ];
-  const legendGuide = guides.at(-1)!;
-  guides.push(...table.guides);
+  const legendGuide = builtins.at(-1)!;
+  const guides = overlayGuides([layers], [...builtins, ...table.guides]);
   const { plot, slots } = dock(frame, guides, pad);
   const { s, s2, size: clusterFs, k, base, t, tops, arrowsFit } = fitOf(plot);
   const b = bandsFor(plot);
@@ -238,20 +243,14 @@ export function columnLayout(state: StackedColumnState) {
   const drawn: Mark[] = cols.flatMap((c) => c.segs.map((sg): Mark => ({ kind: "rect", role: "bar", key: segKey(sg), rect: segBox(sg), fill: fillOf(sg) })));
   const [p0, p1] = bar ? [plot.left, right(plot)] : [bottom(plot), plot.top];
   // Lines: native in a column chart, drawn on a bar chart (Office cannot run a line down a bar chart).
-  const scaleOf = (si: number) => (onSec(si) && s2 ? s2 : s);
-  const point = (si: number, ci: number): Pt | null => {
-    const v = D.cats[ci]!.values[si];
-    return v == null ? null : O.pt(b.centre(ci), scaleOf(si).map(v));
-  };
-  const linePts = new Map(D.lines.map((si) => {
-    const pts = cols.map((_c, ci) => point(si, ci));
-    return [si, state.interpolate ? bridgeGaps(pts) : pts] as const;
-  }));
-  const lineMarks = D.lines.flatMap((si) => seriesMarks(D.series[si]!, si, linePts.get(si)!, true));
   // The native chart is given axis coordinates from the bars' foot, so log and cut axes plot as linear ones.
   const foot = s.t(0);
   const native = (t: number) => t - foot;
-  const plotted = (v: number) => s.t(v) - foot;
+  const trace = traces.layout({
+    primary: s, secondary: s2, project: (ci, p) => O.pt(b.centre(ci), p),
+    nativeValue: v => s.t(v) - foot,
+  });
+  const { points: linePts, marks: lineMarks } = trace;
   if (hasBars || !bar) marks.push({
     kind: "native",
     role: "bars",
@@ -275,13 +274,7 @@ export function columnLayout(state: StackedColumnState) {
         reverseCategories: bar,
         interpolate: state.interpolate,
         ...(bar ? {} : {
-          lines: D.lines.map((si) => {
-            const sr = D.series[si]!;
-            const sec = onSec(si) && !!s2;
-            const values = D.cats.map((c) => (c.values[si] == null ? null : sec ? c.values[si]! : plotted(c.values[si]!)));
-            const look = { marker: nativeMarker(sr), markerSize: OFFICE.lineMarkerSize, dash: sr.lineStyle === "dash", smooth: sr.smooth };
-            return { name: sr.name, values, color: sr.color, secondary: sec, weight: sr.lineStyle === "none" ? 0 : STROKE.series, ...look };
-          }),
+          lines: trace.native,
           ...(s2 ? { secondary: [s2.invertT(p0), s2.invertT(p1)] as [number, number] } : {}),
         }),
       },
@@ -291,8 +284,9 @@ export function columnLayout(state: StackedColumnState) {
   marks.push(...cutMarks(s, cols.map((c, ci) => ({ u0: b.start(ci), u1: b.start(ci) + b.width, lo: c.lo, hi: c.hi })), fs, O.pt));
   const breaks = (state.categoryBreaks ?? []).map((l) => cols.findIndex((c) => c.label === l)).filter((i) => i > 0);
   marks.push(...categoryBreakMarks(breaks.map((i) => b.start(i) - (b.step - b.width) / 2), s.map(0), fs, O.pt, bar));
+  // A point estimate belongs in front of the interval that contains it.
+  marks.push(...trace.intervals);
   if (bar) marks.push(...lineMarks);
-  marks.push(...errorBarMarks(D.series, state.errorBars ?? [], point, cols.length, bar));
   // Net lines: a level across each column, joined by connectors or as steps between the columns' gaps.
   const half = (b.step - b.width) / 2;
   for (const si of D.nets) {
@@ -371,17 +365,30 @@ export function columnLayout(state: StackedColumnState) {
       return sg ? [{ ...c, on: segKey(sg), color: isDark(fillOf(sg)) ? COLORS.onDark : COLORS.ink }] : [c];
     }),
   })));
-  const vline = valueLine(L);
+  const extra = layers.layout({
+    plot, primary: s, secondary: s2, centre: b.centre,
+    anchor(category, series) {
+      const ci = cols.findIndex(c => c.label === category);
+      const col = cols[ci];
+      if (!col) return;
+      if (series === undefined) return col.segs.length ? O.pt(b.centre(ci), s.map(col.hi)) : undefined;
+      const si = index(series);
+      const seg = col.segs.find(sg => sg.si === si);
+      if (!seg) return trace.anchor(si, ci);
+      const [u, v] = segSpan(b, seg);
+      return O.pt((u + v) / 2, s.map(seg.value < 0 ? seg.lo : seg.hi));
+    },
+  }, slots);
   const rows = table.draw(L, slots[guides.indexOf(table.guides[0]!)]!);
-  marks.push(...vline.marks, ...rows.marks);
+  marks.push(...extra.marks, ...rows.marks);
   // A value axis on the names' side (right of columns, over bars) stands between them and the plot.
   const farAxis = hasSec ? secondAxis.guide : end && showAxis ? valueAxis.guide : null;
   const snSlot = farAxis ? slots[guides.indexOf(snGuide)] : undefined;
-  specs.push(...vline.specs, ...rows.specs, ...nameSpecs(L, sn, hundred ? hundred.height : 0, snSlot));
+  specs.push(...extra.labels, ...rows.specs, ...nameSpecs(L, sn, hundred ? hundred.height : 0, snSlot));
   const placement = place(specs, marks, frame, fs);
   const isPill = (p: Placed) => arrowed.pills.has(p.spec.id);
   const all = [...withPills(marks, placement.placed.filter(isPill), arrowed.pills), ...labelMarks({ placed: placement.placed.filter((p) => !isPill(p)), dropped: [] })];
-  const scene: Scene = { width: W, height: H, marks: breakUnder(all, placement), dropped: [...dropped, ...placement.dropped] };
+  const scene: Scene = { width: W, height: H, marks: breakUnder(all, placement), dropped: [...dropped, ...extra.dropped, ...placement.dropped] };
   return { scene, L, linePts };
 }
 
