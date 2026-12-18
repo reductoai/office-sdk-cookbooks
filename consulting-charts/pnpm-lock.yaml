@@ -15,23 +15,23 @@ importers:
         specifier: ^0.0.5
         version: 0.0.5
       '@reductoai/pptx':
-        specifier: ^0.1.5
-        version: 0.1.5(@reductoai/xlsx@0.1.5(@reductoai/portable-fonts@0.0.5))
+        specifier: ^0.1.12
+        version: 0.1.12(@reductoai/xlsx@0.1.12(@reductoai/portable-fonts@0.0.5))
       '@reductoai/pptx-editor':
-        specifier: ^0.1.4
-        version: 0.1.4
+        specifier: ^0.1.8
+        version: 0.1.8
       '@reductoai/xlsx':
-        specifier: ^0.1.5
-        version: 0.1.5(@reductoai/portable-fonts@0.0.5)
+        specifier: ^0.1.12
+        version: 0.1.12(@reductoai/portable-fonts@0.0.5)
       '@reductoai/xlsx-editor':
-        specifier: ^0.1.4
-        version: 0.1.4
+        specifier: ^0.1.11
+        version: 0.1.11
       '@ui-sdk/core':
-        specifier: 0.1.0-beta.17
-        version: 0.1.0-beta.17
+        specifier: 0.1.0-beta.24
+        version: 0.1.0-beta.24
       '@ui-sdk/svelte':
-        specifier: 0.1.0-beta.17
-        version: 0.1.0-beta.17(@ui-sdk/core@0.1.0-beta.17)(svelte@5.59.2)
+        specifier: 0.1.0-beta.24
+        version: 0.1.0-beta.24(@ui-sdk/core@0.1.0-beta.24)(svelte@5.59.2)
       lucide-svelte:
         specifier: ^0.511.0
         version: 0.511.0(svelte@5.59.2)
@@ -333,89 +333,105 @@ packages:
     resolution: {integrity: sha512-Y3dgX/6lE2QhQb+Gxy0WZxfg9MEm/JBjamZpS2IklP7xIQoKN4hzAm7KcMVGtaVDt3neE9OKBC7vAfonA/Lr1A==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-arm@1.3.4':
     resolution: {integrity: sha512-LmRtTsOHuvM2+wlO2Db37dx5MiZhB0FvSunciw48YjdOkZz9KAiRbm8ujeMOA1INqmei5NapFxYEK1D1ZSidmw==}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-ppc64@1.3.4':
     resolution: {integrity: sha512-Le6boB8Tai0Nis+gIxIpKx68UDVVIqdR8Tin5Yf1z2LJJQLDJvCDRqRu+jC2qCoD+eIomonmOwB4smBRxfVpYQ==}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-riscv64@1.3.4':
     resolution: {integrity: sha512-aHkkIEHPRdQEegJN20MLmGtxYD9R2wQr3Cwpddnu5+YKMt6Uzax7S9h5gpZTo8wyrGuZSlfQ63OevL5mTyOC7Q==}
     cpu: [riscv64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-s390x@1.3.4':
     resolution: {integrity: sha512-ra/mB6MikESDUO7Yg+Mi95bFBb9GsObURuhnOv3OqknjGe9sZrG8tCe9q0xSIGrtLgvgw0gKnFWcK4blSgQOuQ==}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-x64@1.3.4':
     resolution: {integrity: sha512-GJ//SSXbnwSDes02umB3nDJLFcQzw8a18V8fyhqr6tV515tOEMdImjjxj1AoafMRz56F3PHgftnj1QEKSU1zkw==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linuxmusl-arm64@1.3.4':
     resolution: {integrity: sha512-hvulFwtjUcagsis6BBxHwGFwWoNZjgYmULGVrZcyfNbjA8hKILbRxGg15/7w5HDyXHXUos/j6baAWqnCyQ2DWA==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-libvips-linuxmusl-x64@1.3.4':
     resolution: {integrity: sha512-6zXKeE/p39I1AmA3cJG35eyBGNqNddLnUXjhwBnsGjFPWqf5VKkDBEqaEkPDoTEtkxwi2vv8Tcr2mDyP4So7Fg==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-linux-arm64@0.35.5':
     resolution: {integrity: sha512-LYVx5JTsOM2CBzmxreh+nl64/3H6Xb09iSLknqH47z2T2DFFxDeFLP5y4dJwe6H7uGQlHPyEEtIqyo3DYsRwdQ==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-arm@0.35.5':
     resolution: {integrity: sha512-LEaXK2WdXVK5ykcw0buWyPMsmLLL2vpHLD6yrNSW+JGEL3BZPA4tpKN6iaMc4AxTTAoaX/sU1rOL51lcIz48ZQ==}
     engines: {node: '>=20.9.0'}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-ppc64@0.35.5':
     resolution: {integrity: sha512-QVxAAq8evVRI9ia2vqgwrmWucn5Dfv+JdWzj75pD8omHLPSP7f8p20O8jxzjCcuCEQEOtYOZUmX1hkiZ0kdevA==}
     engines: {node: '>=20.9.0'}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-riscv64@0.35.5':
     resolution: {integrity: sha512-LtdreXguaavKODPIfzJ4kffx7UNt1omwtK0rch4EBbbSTXPnxWmYSayXdLJw0fJzQ97kHt1gL/yh4tvU+nCyRQ==}
     engines: {node: '>=20.9.0'}
     cpu: [riscv64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-s390x@0.35.5':
     resolution: {integrity: sha512-UZasTOFiYzotTsGOCu42BfUzP6Tu6Do/947iRm1RsLKvlllxwGcn4RN27LibGWceix4Y+Pmw3jsnTcCQIgWjqA==}
     engines: {node: '>=20.9.0'}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-x64@0.35.5':
     resolution: {integrity: sha512-SxFtLTeJInhAA9Q836kux2vZNeOBQEx658qvbboZScr0wIARym3IcGmW7KpVD5sbVg0Ojy+udFQdayYIZyoNog==}
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linuxmusl-arm64@0.35.5':
     resolution: {integrity: sha512-9HbMclmI1zlNkFRs3z9/eBtDjfD0sGlrX1z6b1qwmiFY5ElDLh4BC0LPBdVp7z1DXFiKlIcznf+ZlsuZzLxQqg==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-linuxmusl-x64@0.35.5':
     resolution: {integrity: sha512-4KOphqB035HrVdqLZfCgMzzERrQkkzOwRhl4OAkRO1YCldbaFjySXMaK534Mo0V+LndnlJk+sbUyLeU0ULyD1A==}
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-wasm32@0.35.5':
     resolution: {integrity: sha512-Ptsga1su4tQx+LLF1ECS9U6nz5kmrXKo6XVbtR48Ke3ZRxxgaWBu7IDtEe1quo8hiupwm6WFqxVlXaSf7IINGQ==}
@@ -486,38 +502,38 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@reductoai/docx-engine-darwin-arm64@0.1.7':
-    resolution: {integrity: sha512-2qmFM93PUnQwb6qhZ5PegzEmLY69ziw2Nru5pSiwGJvsc65uyoGi6HY1yyjxtZTTukaMXYc3ylRUI40XRu9bbg==}
+  '@reductoai/docx-engine-darwin-arm64@0.1.23':
+    resolution: {integrity: sha512-RKyF+1Vf4MU2zLTc9BnHM8d247CfNptEph/RLPwJzhwJiqanhXkj9LnI7WDvQ+NiiD6I6Zx+XyF5ZxVGtqQhsA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@reductoai/docx-engine-darwin-x64@0.1.7':
-    resolution: {integrity: sha512-5Y9n+JJLPp/3D7gQqTO0DpCuENnUa4H6xR3j147TkhQUX8YnlReaKmMwN1yx3V2QFQe5mkI5Qj2Hr4+EHnsxbQ==}
+  '@reductoai/docx-engine-darwin-x64@0.1.23':
+    resolution: {integrity: sha512-GiHhruxkOwklgcc2WetMn8PYHwf7rjw8sUv/vcNacsPo3Um+eWV7Hj6K8ZUItweoj3sREo4jke2ztZl3c0zHEA==}
     cpu: [x64]
     os: [darwin]
 
-  '@reductoai/docx-engine-linux-arm64-gnu@0.1.7':
-    resolution: {integrity: sha512-Drfgm59iGnkkGpWx7qpcuN3kBnEqWt+YsGYlF/cIzvtg3gqwXwFIExHTIZXru2xHAaI4T7infzZ0+7QiULUicw==}
+  '@reductoai/docx-engine-linux-arm64-gnu@0.1.23':
+    resolution: {integrity: sha512-s/L+2ovnhsPISCUw9dxn2/Z4wdFR0aJIfj04tDWX5WEtAThJQuu0GCCc3Vt1Dp9hp8eu5OmgaAwwk5uZAAgIfA==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@reductoai/docx-engine-linux-x64-gnu@0.1.7':
-    resolution: {integrity: sha512-7QDm2sYHONlv3wfS+Bhvy6w94qE1zjytOk24Mhqv0Wdd8x427qcOkbjBlZVuFwOrjs8W4EfCAnK5r/cd4r1nQg==}
+  '@reductoai/docx-engine-linux-x64-gnu@0.1.23':
+    resolution: {integrity: sha512-U5g569hjLgN6SA6wA3jTKEZ2SMwNucFXUb+h4FQHO31B0YN4tyAUefOszwx/DY5DLim0uxEH2r8xr8ybe41ypQ==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@reductoai/docx-engine-win32-x64-msvc@0.1.7':
-    resolution: {integrity: sha512-+jcUXSKKqzGLjgVJFwHEtHorIeCXMZsQi5dcjdMLFKtZiXmU/pzdwFkz+HujPW/gtPdvvp+DVfXKwPRiqKSzEg==}
+  '@reductoai/docx-engine-win32-x64-msvc@0.1.23':
+    resolution: {integrity: sha512-dQeqw+8cpG/JyrUT2v4lzjmI/l0ASooWeIxq7t5MBJNh18oF/tBCTDASDGY0kish1XLJuJYlbEVnRa4rF3erIA==}
     cpu: [x64]
     os: [win32]
 
   '@reductoai/portable-fonts@0.0.5':
     resolution: {integrity: sha512-F/0m2q9VS8yhhzLP7LhxepyJKJkGQs4BYvumoNtVIqRfRaRm6xUpCQoD4b1vK1E47ML4YLbPCdncALlC3HSvWA==}
 
-  '@reductoai/pptx-editor@0.1.4':
-    resolution: {integrity: sha512-AX1PfWju/oNsig7ZzM0+E5RKE7lNDm0egLxelSne1LHM7PAe1Kl2JeWgyO/6lsC3AacWSlj02y3xv8BQr8Yzww==}
+  '@reductoai/pptx-editor@0.1.8':
+    resolution: {integrity: sha512-8zZ21t41Q/996F70bpCMljMiZVwMHVBuH2JZ4QwnZ6xEUmbUixUl3v6pSvuEhgk4GYYniHnVhoKF/YIxJNsUQA==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -527,8 +543,8 @@ packages:
       react-dom:
         optional: true
 
-  '@reductoai/pptx@0.1.5':
-    resolution: {integrity: sha512-bUvboTGmzBP+hoVePSNcRDey99AaxIAlyElZdNfu1F3wKfoo06ngxU1D2SWY+ow5iLSgyZZzb86r6icXqESV2A==}
+  '@reductoai/pptx@0.1.12':
+    resolution: {integrity: sha512-WlAMSoU0t+uy9rHQgsuB7efCofuRsiUssWTXYOKAEWk6+rF9A9M30KEp+FjpiqYJvCFinzcLwjM+z5NKUUwsvg==}
     hasBin: true
     peerDependencies:
       '@reductoai/xlsx': '>=0.1.0'
@@ -536,8 +552,8 @@ packages:
       '@reductoai/xlsx':
         optional: true
 
-  '@reductoai/xlsx-editor@0.1.4':
-    resolution: {integrity: sha512-zMXCt4nZS1MwDzDDfTxHNykdS+zRUySjjEe+RfczKQXDXeR5fOHqRkftwcaeAKTTw4ltaSBgRPe15ccPnx3b+A==}
+  '@reductoai/xlsx-editor@0.1.11':
+    resolution: {integrity: sha512-xwxsVLsiSziUOnStpAM1+BNxMorAuXwLvJoWaqaAUtBAbHonr/m8Iu1mrav7YaaAGcIhMD7B776q3xj8XDqAEw==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -547,8 +563,8 @@ packages:
       react-dom:
         optional: true
 
-  '@reductoai/xlsx@0.1.5':
-    resolution: {integrity: sha512-pXy31PrqVkOvkkqI2+O0zDsFXek2BHelqYUQTV5vNmkp4kEVFEPRK/Ve7xjTmvn7bJcvvr3IuQqesqWW6xBkng==}
+  '@reductoai/xlsx@0.1.12':
+    resolution: {integrity: sha512-omyXbBa9TNmlw1+IzDNkSA0xRkn77Vwag0AOxKCHqPRMw4pz14glgqVbkPgA8pSRUT5W3Zue6VYpgmx8pb+ZKg==}
     peerDependencies:
       '@reductoai/portable-fonts': ^0.0.5
     peerDependenciesMeta:
@@ -596,36 +612,42 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-arm64-musl@1.3.4':
     resolution: {integrity: sha512-Gr78X2ur/AgLCkmZgHffk/FerIX8S5zb/eII4bCcvJo0ANzeXhTShahdNbpnY6bpiszIAgIfiuKS9ziziWsamw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-linux-ppc64-gnu@1.3.4':
     resolution: {integrity: sha512-o9Wcn8nWrsQasaBRYM4d//FwhlBsTJYWkPVlhlt6FwzpwEoovY4IopRZjk5Fq3+ntRuSDORJjF/nA8sFeF2q6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-s390x-gnu@1.3.4':
     resolution: {integrity: sha512-UDWu4jkVcx2kiBKm3Ec//4lVCbeTWj8gmJ9SyLWCdLWtTlyq7fQVeVV/14nXvRtSLErvJ2+yA/Ux5taS31Y17Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-gnu@1.3.4':
     resolution: {integrity: sha512-W9mGtTa0w4fWh8RLMNPyaEhhcuqUfO07Q4I1bBc4PDMNg7gQSw0yPQNQ3D0qwbkXwxbyL4YrIzc8n6k1vuFExQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-musl@1.3.4':
     resolution: {integrity: sha512-8B+ofyQZ7/aCmkqnyMonPr5zKLqMVNczhRGFNtdIuItiwNn8iQWJawMq2E58r7bxD1XEbtRRsULY/eCWwZQ01Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-openharmony-arm64@1.3.4':
     resolution: {integrity: sha512-TlD0FSZaC7o2B4NCe9V5N11ugTnhzTM9ksj4sgRLvrKosDzjEkvlsTX3ehkw4ZlPv8AADimZZTvJGEa16pfXug==}
@@ -837,13 +859,13 @@ packages:
   '@types/yargs@17.0.24':
     resolution: {integrity: sha512-6i0aC7jV6QzQB8ne1joVZ0eSFIstHsCrobmOtghM11yGlH0j43FKL2UhWdELkyps0zuf7qVTUVCCR+tgSlyLLw==}
 
-  '@ui-sdk/core@0.1.0-beta.17':
-    resolution: {integrity: sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg==}
+  '@ui-sdk/core@0.1.0-beta.24':
+    resolution: {integrity: sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ==}
 
-  '@ui-sdk/svelte@0.1.0-beta.17':
-    resolution: {integrity: sha512-iqtDoSGFt3jUa/38Y2cNVm6Tbi3gtpl1FPs4+QXK5e6dkDzI8UvY68xtEADD/D8xsrZReizD9yQOsWbVZ/VLNw==}
+  '@ui-sdk/svelte@0.1.0-beta.24':
+    resolution: {integrity: sha512-VNHYO/npisyTYitb7oAkfzTXEV1NU8rbcU3am1UJRPFrcwCb8HZ1vF/i4QGHJ88QY6k935G+4tCYQoin+1yTSQ==}
     peerDependencies:
-      '@ui-sdk/core': ^0.1.0-beta.17
+      '@ui-sdk/core': ^0.1.0-beta.24
       svelte: '>=5.33'
 
   abort-controller@3.0.0:
@@ -1090,24 +1112,28 @@ packages:
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-arm64-musl@1.33.0:
     resolution: {integrity: sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-linux-x64-gnu@1.33.0:
     resolution: {integrity: sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-x64-musl@1.33.0:
     resolution: {integrity: sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-win32-arm64-msvc@1.33.0:
     resolution: {integrity: sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA==}
@@ -1711,32 +1737,32 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@reductoai/docx-engine-darwin-arm64@0.1.7':
+  '@reductoai/docx-engine-darwin-arm64@0.1.23':
     optional: true
 
-  '@reductoai/docx-engine-darwin-x64@0.1.7':
+  '@reductoai/docx-engine-darwin-x64@0.1.23':
     optional: true
 
-  '@reductoai/docx-engine-linux-arm64-gnu@0.1.7':
+  '@reductoai/docx-engine-linux-arm64-gnu@0.1.23':
     optional: true
 
-  '@reductoai/docx-engine-linux-x64-gnu@0.1.7':
+  '@reductoai/docx-engine-linux-x64-gnu@0.1.23':
     optional: true
 
-  '@reductoai/docx-engine-win32-x64-msvc@0.1.7':
+  '@reductoai/docx-engine-win32-x64-msvc@0.1.23':
     optional: true
 
   '@reductoai/portable-fonts@0.0.5': {}
 
-  '@reductoai/pptx-editor@0.1.4':
+  '@reductoai/pptx-editor@0.1.8':
     dependencies:
       '@noble/ciphers': 2.4.0
       '@noble/hashes': 2.4.0
       '@reductoai/portable-fonts': 0.0.5
-      '@reductoai/pptx': 0.1.5(@reductoai/xlsx@0.1.5(@reductoai/portable-fonts@0.0.5))
-      '@reductoai/xlsx': 0.1.5(@reductoai/portable-fonts@0.0.5)
+      '@reductoai/pptx': 0.1.12(@reductoai/xlsx@0.1.12(@reductoai/portable-fonts@0.0.5))
+      '@reductoai/xlsx': 0.1.12(@reductoai/portable-fonts@0.0.5)
 
-  '@reductoai/pptx@0.1.5(@reductoai/xlsx@0.1.5(@reductoai/portable-fonts@0.0.5))':
+  '@reductoai/pptx@0.1.12(@reductoai/xlsx@0.1.12(@reductoai/portable-fonts@0.0.5))':
     dependencies:
       '@babel/runtime': 7.29.16
       '@noble/ciphers': 2.4.0
@@ -1747,19 +1773,21 @@ snapshots:
       fflate: 0.8.3
       jszip: 3.10.2
     optionalDependencies:
-      '@reductoai/docx-engine-darwin-arm64': 0.1.7
-      '@reductoai/docx-engine-darwin-x64': 0.1.7
-      '@reductoai/docx-engine-linux-arm64-gnu': 0.1.7
-      '@reductoai/docx-engine-linux-x64-gnu': 0.1.7
-      '@reductoai/docx-engine-win32-x64-msvc': 0.1.7
-      '@reductoai/xlsx': 0.1.5(@reductoai/portable-fonts@0.0.5)
+      '@reductoai/docx-engine-darwin-arm64': 0.1.23
+      '@reductoai/docx-engine-darwin-x64': 0.1.23
+      '@reductoai/docx-engine-linux-arm64-gnu': 0.1.23
+      '@reductoai/docx-engine-linux-x64-gnu': 0.1.23
+      '@reductoai/docx-engine-win32-x64-msvc': 0.1.23
+      '@reductoai/xlsx': 0.1.12(@reductoai/portable-fonts@0.0.5)
 
-  '@reductoai/xlsx-editor@0.1.4':
+  '@reductoai/xlsx-editor@0.1.11':
     dependencies:
+      '@noble/ciphers': 2.4.0
+      '@noble/hashes': 2.4.0
       '@reductoai/portable-fonts': 0.0.5
-      '@reductoai/xlsx': 0.1.5(@reductoai/portable-fonts@0.0.5)
+      '@reductoai/xlsx': 0.1.12(@reductoai/portable-fonts@0.0.5)
 
-  '@reductoai/xlsx@0.1.5(@reductoai/portable-fonts@0.0.5)':
+  '@reductoai/xlsx@0.1.12(@reductoai/portable-fonts@0.0.5)':
     dependencies:
       '@babel/runtime': 7.29.16
       '@noble/ciphers': 2.4.0
@@ -1769,11 +1797,11 @@ snapshots:
       fflate: 0.8.3
       jszip: 3.10.2
     optionalDependencies:
-      '@reductoai/docx-engine-darwin-arm64': 0.1.7
-      '@reductoai/docx-engine-darwin-x64': 0.1.7
-      '@reductoai/docx-engine-linux-arm64-gnu': 0.1.7
-      '@reductoai/docx-engine-linux-x64-gnu': 0.1.7
-      '@reductoai/docx-engine-win32-x64-msvc': 0.1.7
+      '@reductoai/docx-engine-darwin-arm64': 0.1.23
+      '@reductoai/docx-engine-darwin-x64': 0.1.23
+      '@reductoai/docx-engine-linux-arm64-gnu': 0.1.23
+      '@reductoai/docx-engine-linux-x64-gnu': 0.1.23
+      '@reductoai/docx-engine-win32-x64-msvc': 0.1.23
       '@reductoai/portable-fonts': 0.0.5
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
@@ -1945,11 +1973,11 @@ snapshots:
     dependencies:
       '@types/yargs-parser': 21.0.3
 
-  '@ui-sdk/core@0.1.0-beta.17': {}
+  '@ui-sdk/core@0.1.0-beta.24': {}
 
-  '@ui-sdk/svelte@0.1.0-beta.17(@ui-sdk/core@0.1.0-beta.17)(svelte@5.59.2)':
+  '@ui-sdk/svelte@0.1.0-beta.24(@ui-sdk/core@0.1.0-beta.24)(svelte@5.59.2)':
     dependencies:
-      '@ui-sdk/core': 0.1.0-beta.17
+      '@ui-sdk/core': 0.1.0-beta.24
       svelte: 5.59.2
 
   abort-controller@3.0.0:

@@ -19,12 +19,12 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
     "@reductoai/portable-fonts": "^0.0.5",
-    "@reductoai/pptx": "^0.1.5",
-    "@reductoai/pptx-editor": "^0.1.4",
-    "@reductoai/xlsx": "^0.1.5",
-    "@reductoai/xlsx-editor": "^0.1.4",
-    "@ui-sdk/core": "0.1.0-beta.17",
-    "@ui-sdk/svelte": "0.1.0-beta.17",
+    "@reductoai/pptx": "^0.1.12",
+    "@reductoai/pptx-editor": "^0.1.8",
+    "@reductoai/xlsx": "^0.1.12",
+    "@reductoai/xlsx-editor": "^0.1.11",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/svelte": "0.1.0-beta.24",
     "lucide-svelte": "^0.511.0",
     "svelte": "^5.56.9",
     "zod": "^4.6.7"
