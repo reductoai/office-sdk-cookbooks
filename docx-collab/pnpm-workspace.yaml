@@ -1,0 +1,2 @@
+# Its own root: the app installs the published @reductoai packages from npm.reducto.ai.
+packages: []

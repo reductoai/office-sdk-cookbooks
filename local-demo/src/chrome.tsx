@@ -20,6 +20,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
+import type { DockActions } from "./DockedShell.tsx";
 import type { SaveStatus } from "./autosave.ts";
 import { confirmDelete } from "./confirm.tsx";
 import { KINDS } from "./kinds.ts";
@@ -29,10 +30,9 @@ import { downloadFile, duplicateFile, type FileMeta, removeFile, renameFile } fr
 
 type FileAction = "home" | "duplicate" | "download" | "delete";
 
-export type FileActions = {
+type FileActions = {
   meta: FileMeta;
   status: SaveStatus;
-  error: string;
   run: (action: FileAction) => void;
 };
 
@@ -42,7 +42,7 @@ export function useFileActions(
   status: SaveStatus,
   flush: () => Promise<void>,
   onDiscard?: () => void,
-): FileActions {
+): DockActions {
   const [error, setError] = useState("");
 
   useShortcut("mod+s", () => void flush(), { description: "Save", allowInInput: true });
@@ -63,15 +63,25 @@ export function useFileActions(
     }
   }
 
-  return {
+  const actions: FileActions = {
     meta,
     status,
-    error,
     run: (action) => void run(action).catch((err: Error) => setError(err.message)),
+  };
+  return {
+    name: meta.name,
+    kind: meta.kind,
+    error,
+    title: (settings) => (
+      <>
+        <HomeButton actions={actions} />
+        <FileTitle actions={actions} extra={settings} />
+      </>
+    ),
   };
 }
 
-export function HomeButton({ actions }: { actions: FileActions }) {
+function HomeButton({ actions }: { actions: FileActions }) {
   return (
     <button
       type="button"
@@ -118,7 +128,7 @@ const FILE_ITEMS: readonly {
 ];
 
 /** The file name as a menu trigger, or an inline rename box while renaming. `extra` adds groups at the end. */
-export function FileTitle({ actions, extra }: { actions: FileActions; extra?: ReactNode }) {
+function FileTitle({ actions, extra }: { actions: FileActions; extra?: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   const { meta, status } = actions;
   const { icon: Icon } = KINDS[meta.kind];
@@ -168,15 +178,5 @@ export function FileTitle({ actions, extra }: { actions: FileActions; extra?: Re
         {extra}
       </MenuContent>
     </Menu>
-  );
-}
-
-export function ErrorMark({ error }: { error: string }): ReactNode {
-  if (!error) return null;
-  return (
-    <span className="dock-error" role="alert" title={error}>
-      <CircleAlert aria-hidden="true" />
-      <span className="dock-error-text">{error}</span>
-    </span>
   );
 }

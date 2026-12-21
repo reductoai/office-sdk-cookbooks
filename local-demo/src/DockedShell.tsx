@@ -16,11 +16,18 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
-import { Check, PanelBottom, PanelLeft, PanelRight, PanelTop } from "lucide-react";
-import { ErrorMark, type FileActions, FileTitle, HomeButton } from "./chrome.tsx";
+import { Check, CircleAlert, PanelBottom, PanelLeft, PanelRight, PanelTop } from "lucide-react";
 import type { BarPlace } from "./dock-kit.tsx";
 import { type Dock, JOINED, NARROW, nextDock, useDock, useMedia } from "./dock.ts";
+import type { FileKind } from "./kinds.ts";
 import { ThemeGroup } from "./ThemeMenu.tsx";
+
+export type DockActions = {
+  name: string;
+  kind: FileKind;
+  error?: string;
+  title: (settings: ReactNode) => ReactNode;
+};
 
 const DOCK_ITEMS = [
   { value: "top", label: "Dock toolbar on top", icon: PanelTop },
@@ -46,7 +53,7 @@ export function DockedShell({
   bar,
   children,
 }: {
-  actions: FileActions;
+  actions: DockActions;
   error: string;
   bar: (place: BarPlace) => ReactNode;
   children: ReactNode;
@@ -58,7 +65,7 @@ export function DockedShell({
   const joined = shown === "top" && wide;
   const side = shown === "left" || shown === "right";
   const moveDock = (next: string | null): void => animated(() => setDock(next));
-  const shownError = error || actions.error;
+  const shownError = error || actions.error || "";
 
   useShortcut("alt+shift+d", () => moveDock(nextDock(dock)), {
     description: "Move the toolbar",
@@ -66,25 +73,19 @@ export function DockedShell({
     when: () => !matchMedia(NARROW).matches,
   });
 
-  const title = (
-    <FileTitle
-      actions={actions}
-      extra={
-        <>
-          <DockGroup dock={dock} onDock={moveDock} />
-          <MenuSeparator className="menu-sep" />
-          <ThemeGroup />
-        </>
-      }
-    />
+  const title = actions.title(
+    <>
+      <DockGroup dock={dock} onDock={moveDock} />
+      <MenuSeparator className="menu-sep" />
+      <ThemeGroup />
+    </>,
   );
 
   const sheet = (
     <ResizablePanel key="sheet" id="sheet" className="pane" minSize="320px">
-      <main className="sheet" data-kind={actions.meta.kind}>
+      <main className="sheet" data-kind={actions.kind}>
         {joined ? null : (
           <TitleBar
-            actions={actions}
             title={title}
             error={shownError}
             dock={narrow ? null : dock}
@@ -115,18 +116,13 @@ export function DockedShell({
     : [sheet];
 
   return (
-    <div className="shell" data-dock={shown} data-kind={actions.meta.kind}>
-      <title>{actions.meta.name}</title>
+    <div className="shell" data-dock={shown} data-kind={actions.kind}>
+      <title>{actions.name}</title>
       {side
         ? null
         : bar({
             dock: shown,
-            lead: joined ? (
-              <>
-                <HomeButton actions={actions} />
-                {title}
-              </>
-            ) : null,
+            lead: joined ? title : null,
             trail: joined ? <ErrorMark error={shownError} /> : null,
           })}
       <Resizable className="split" autoSaveId="sheet-dock:split">
@@ -137,13 +133,11 @@ export function DockedShell({
 }
 
 function TitleBar({
-  actions,
   title,
   error,
   dock,
   onDock,
 }: {
-  actions: FileActions;
   title: ReactNode;
   error: string;
   dock: Dock | null;
@@ -152,7 +146,6 @@ function TitleBar({
   const hint = useShortcutHint("alt+shift+d");
   return (
     <header className="titlebar">
-      <HomeButton actions={actions} />
       {title}
       {error ? <span className="titlebar-error">{error}</span> : null}
       <span className="titlebar-spacer" />
@@ -197,5 +190,15 @@ function DockGroup({ dock, onDock }: { dock: Dock; onDock: (dock: string | null)
         </MenuRadioItem>
       ))}
     </MenuRadioGroup>
+  );
+}
+
+function ErrorMark({ error }: { error: string }): ReactNode {
+  if (!error) return null;
+  return (
+    <span className="dock-error" role="alert" title={error}>
+      <CircleAlert aria-hidden="true" />
+      <span className="dock-error-text">{error}</span>
+    </span>
   );
 }
