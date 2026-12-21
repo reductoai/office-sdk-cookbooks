@@ -4,6 +4,7 @@ Example apps built on the published `@reductoai/*` [Reducto Office SDK](https://
 
 | App | What it shows | Access |
 | --- | --- | --- |
+| [`docx-collab/`](./docx-collab) | Edit one DOCX in two tabs with Yjs, Liveblocks and live cursors. | Self-serve with a Liveblocks development project |
 | [`local-demo/`](./local-demo) | Local-only React + Vite app opening `.docx`, `.pptx`, and `.xlsx` in the browser editors with OPFS storage and a dockable toolbar. | Self-serve |
 | [`consulting-charts/`](./consulting-charts) | Svelte 5 PowerPoint studio with a consulting-style chart library (waterfall, Marimekko, Sankey, Gantt, etc.) and an embedded Excel datasheet. | Self-serve |
 | [`docserver-demo/`](./docserver-demo) | Multi-user file app on top of the Reducto Document server: storage, sharing, live presence, history, and agent `exec`. | [On request](https://docs.reducto.ai/office/document-server) |
@@ -18,6 +19,8 @@ Every app needs two keys from the same Reducto organization (see [Licensing setu
 | `REDUCTO_API_KEY` | Verifying your license at runtime through each app's backend `licenseProxy` (`/reducto`). | [Studio → API Keys](https://studio.reducto.ai/api-keys) |
 
 ## Quickstart
+
+For [DOCX collaboration](./docx-collab), add a Liveblocks development public key and follow the [two-tab demo](./docx-collab#run-locally).
 
 `local-demo` and `consulting-charts` are standalone `pnpm` projects whose `.npmrc` reads `REDUCTO_NPM_TOKEN`:
 
